@@ -153,6 +153,7 @@ class MainActivity : FragmentActivity() {
                             ConfiguracoesScreen(
                                 versao = c.leitorVersao.ler(), bloqueio = bloqueioVm, activity = this@MainActivity, biometria = c.biometria,
                                 navegador = c.navegador, envio = envio,
+                                exportarClientes = c.exportarClientes, importarBackup = c.importarBackup, arquivosExportacao = c.arquivosExportacao,
                                 onModelos = { nav.navigate("modelos") }, onImportar = { nav.navigate("importar") },
                                 onVoltar = { nav.popBackStack() },
                             )

@@ -40,7 +40,10 @@ class AbridorWhatsAppAndroid(private val app: Application) : AbridorWhatsApp {
     override fun abrirComImagem(pedido: PedidoImagem): ResultadoAbertura {
         val ctx: Context = atividade?.get() ?: app
         return try {
-            val uri = FileProvider.getUriForFile(app, "${app.packageName}.compartilhar", File(pedido.caminhoImagem))
+            val pastaPermitida = File(app.cacheDir, "compartilhar").canonicalFile
+            val arquivo = File(pedido.caminhoImagem).canonicalFile
+            if (!arquivo.isFile || arquivo.parentFile != pastaPermitida) return ResultadoAbertura.FALHA
+            val uri = FileProvider.getUriForFile(app, "${app.packageName}.compartilhar", arquivo)
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "image/*"
                 putExtra(Intent.EXTRA_STREAM, uri)
@@ -62,6 +65,7 @@ class AbridorWhatsAppAndroid(private val app: Application) : AbridorWhatsApp {
     }
 
     override fun abrir(url: String): ResultadoAbertura {
+        if (!url.startsWith("https://wa.me/")) return ResultadoAbertura.FALHA
         val instalados = PACOTES.filter { instalado(it) }
         if (instalados.isEmpty()) return ResultadoAbertura.SEM_WHATSAPP
         val intents = instalados.map { Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(it) }

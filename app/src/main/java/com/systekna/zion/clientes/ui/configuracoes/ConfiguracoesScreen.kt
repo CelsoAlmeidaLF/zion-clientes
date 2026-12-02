@@ -1,5 +1,7 @@
 package com.systekna.zion.clientes.ui.configuracoes
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,17 +15,26 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.semantics.Role
+import com.systekna.zion.clientes.application.ExportarClientes
+import com.systekna.zion.clientes.application.ImportarBackupClientes
+import com.systekna.zion.clientes.domain.ArquivoExportado
+import com.systekna.zion.clientes.domain.ArquivosExportacao
+import com.systekna.zion.clientes.domain.FormatoExportacao
 import com.systekna.zion.clientes.domain.LinhaWhatsApp
 import com.systekna.zion.clientes.ui.envio.EnvioDialogos
 import com.systekna.zion.clientes.ui.envio.EnvioViewModel
 import com.systekna.zion.clientes.ui.theme.Action
 import com.systekna.zion.clientes.ui.theme.TextMuted
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,18 +71,77 @@ import com.systekna.zion.clientes.ui.theme.TextSecondary
 
 /**
  * Tela Configurações, o lugar de TODO ajuste do app. Seções, nesta ordem: Segurança, Mensagens (modelos e WhatsApp
- * padrão), Contatos (importar; exportar em breve), Atualização e Sobre.
+ * padrão), Contatos (importar contatos, exportar CSV/JSON/Excel e importar backup), Atualização e Sobre.
  */
 @Composable
 fun ConfiguracoesScreen(
     versao: VersaoApp, bloqueio: BloqueioViewModel, activity: FragmentActivity, biometria: BiometriaAndroid,
-    navegador: AbridorLink, envio: EnvioViewModel, onModelos: () -> Unit, onImportar: () -> Unit, onVoltar: () -> Unit,
+    navegador: AbridorLink, envio: EnvioViewModel,
+    exportarClientes: ExportarClientes, importarBackup: ImportarBackupClientes, arquivosExportacao: ArquivosExportacao,
+    onModelos: () -> Unit, onImportar: () -> Unit, onVoltar: () -> Unit,
 ) {
     val whatsApp by envio.whatsApp.collectAsStateWithLifecycle()
     // Relê os WhatsApp instalados sempre que a tela volta ao primeiro plano (a pessoa pode ter instalado um agora).
     LifecycleResumeEffect(Unit) { envio.atualizarWhatsApp(); onPauseOrDispose { } }
 
+    val escopo = rememberCoroutineScope()
     var semNavegador by remember { mutableStateOf(false) }
+    var dialogoExportar by remember { mutableStateOf(false) }
+    var arquivoPendente by remember { mutableStateOf<ArquivoExportado?>(null) }
+    var avisoContatos by remember { mutableStateOf<Pair<String, Boolean>?>(null) } // (mensagem, ehErro)
+
+    fun salvarEmUri(uri: android.net.Uri?) {
+        val pendente = arquivoPendente
+        arquivoPendente = null
+        if (uri == null || pendente == null) return
+        escopo.launch {
+            val ok = arquivosExportacao.gravar(uri.toString(), pendente.bytes)
+            avisoContatos = if (ok) {
+                val n = pendente.totalClientes
+                "$n ${if (n == 1) "cliente exportado" else "clientes exportados"} em ${pendente.nomeSugerido}." to false
+            } else {
+                "Não foi possível gravar o arquivo escolhido." to true
+            }
+        }
+    }
+
+    val salvarXlsx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FormatoExportacao.XLSX.mimeType), ::salvarEmUri)
+    val salvarCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FormatoExportacao.CSV.mimeType), ::salvarEmUri)
+    val salvarJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(FormatoExportacao.JSON.mimeType), ::salvarEmUri)
+
+    val abrirBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        escopo.launch {
+            val texto = arquivosExportacao.lerTexto(uri.toString())
+            if (texto == null) {
+                avisoContatos = "Não foi possível ler o arquivo (verifique se é JSON ou CSV até 10 MB)." to true
+                return@launch
+            }
+            val r = importarBackup(texto)
+            avisoContatos = if (r.importados == 0 && r.jaExistiam == 0 && r.ignorados == 0) {
+                "Nenhum cliente encontrado no arquivo escolhido." to true
+            } else {
+                "Backup importado: ${r.importados} novos, ${r.jaExistiam} já existiam, ${r.ignorados} ignorados." to false
+            }
+        }
+    }
+
+    fun iniciarExportacao(formato: FormatoExportacao) {
+        dialogoExportar = false
+        escopo.launch {
+            val gerado = exportarClientes(formato)
+            if (gerado.totalClientes == 0) {
+                avisoContatos = "Ainda não há clientes cadastrados para exportar." to true
+                return@launch
+            }
+            arquivoPendente = gerado
+            when (formato) {
+                FormatoExportacao.XLSX -> salvarXlsx.launch(gerado.nomeSugerido)
+                FormatoExportacao.CSV -> salvarCsv.launch(gerado.nomeSugerido)
+                FormatoExportacao.JSON -> salvarJson.launch(gerado.nomeSugerido)
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         ZionAppBar("Configurações", "ZION", R.drawable.ic_arrow_left, onNavegar = onVoltar)
@@ -93,7 +163,14 @@ fun ConfiguracoesScreen(
 
             Secao("Contatos", R.drawable.ic_users) {
                 LinhaConfig(R.drawable.ic_download, "Importar contatos do celular", "Traz nome, celular e aniversário da agenda; não duplica", onImportar)
-                LinhaConfig(R.drawable.ic_users, "Exportar clientes (CSV, JSON ou Excel): em breve", "Ainda não disponível", onClick = null)
+                LinhaConfig(R.drawable.ic_file_text, "Exportar clientes (CSV, JSON ou Excel)", "Salva sua lista no aparelho sem usar internet", onClick = { avisoContatos = null; dialogoExportar = true })
+                LinhaConfig(R.drawable.ic_download, "Importar backup (JSON ou CSV)", "Restaura clientes exportados sem duplicar", onClick = {
+                    avisoContatos = null
+                    abrirBackup.launch(arrayOf("application/json", "text/csv", "text/comma-separated-values", "text/plain"))
+                })
+                avisoContatos?.let { (msg, erro) ->
+                    Text(msg, style = MaterialTheme.typography.bodySmall, color = if (erro) DangerText else TextPrimary)
+                }
             }
 
             Secao("Atualização", R.drawable.ic_download) {
@@ -125,6 +202,28 @@ fun ConfiguracoesScreen(
                 Text(SobreApp.PRIVACIDADE, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             }
         }
+    }
+
+    if (dialogoExportar) {
+        AlertDialog(
+            onDismissRequest = { dialogoExportar = false },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            containerColor = Surface0,
+            title = { Text("Exportar clientes", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space3)) {
+                    Text("Escolha o formato do arquivo:", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                    FormatoExportacao.entries.forEach { formato ->
+                        BotaoContorno(formato.rotulo, onClick = { iniciarExportacao(formato) }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { dialogoExportar = false }, Modifier.heightIn(min = Dimens.TouchMin)) {
+                    Text("Cancelar", style = MaterialTheme.typography.labelLarge, color = TextSecondary)
+                }
+            },
+        )
     }
 
     EnvioDialogos(envio)

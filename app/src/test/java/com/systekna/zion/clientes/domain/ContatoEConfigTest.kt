@@ -128,7 +128,7 @@ class CentralizacaoConfiguracoesTest {
         assertTrue(config.contains("\"Modelos de mensagem\"") && config.contains("onModelos"))
         assertTrue(config.contains("\"WhatsApp padrão\"") && config.contains("\"Perguntar de novo\"") && config.contains("LinhaWhatsApp.de("))
         assertTrue(config.contains("\"Importar contatos do celular\"") && config.contains("onImportar"))
-        assertTrue(config.contains("Exportar clientes (CSV, JSON ou Excel): em breve") && config.contains("onClick = null"))
+        assertTrue(config.contains("Exportar clientes (CSV, JSON ou Excel)") && config.contains("Importar backup (JSON ou CSV)"))
     }
 
     @Test fun a_navegacao_leva_modelos_e_importar_pelas_configuracoes() {

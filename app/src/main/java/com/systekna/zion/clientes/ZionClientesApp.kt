@@ -28,6 +28,10 @@ import com.systekna.zion.clientes.infrastructure.sistema.LeitorVersaoAndroid
 import com.systekna.zion.clientes.infrastructure.sistema.NavegadorAndroid
 import com.systekna.zion.clientes.application.ExcluirCliente
 import com.systekna.zion.clientes.application.ExcluirClientes
+import com.systekna.zion.clientes.application.ExportarClientes
+import com.systekna.zion.clientes.application.ImportarBackupClientes
+import com.systekna.zion.clientes.domain.ArquivosExportacao
+import com.systekna.zion.clientes.infrastructure.arquivos.ArquivosExportacaoAndroid
 import com.systekna.zion.clientes.infrastructure.contacts.AgendaDoCelularAndroid
 import com.systekna.zion.clientes.application.ExcluirModelo
 import com.systekna.zion.clientes.application.LimparCompartilhar
@@ -82,6 +86,9 @@ class ZionClientesApp : Application() {
         val excluirCliente = ExcluirCliente(repositorio)
         val importarContatos = ImportarContatos(fonteContatos, repositorio)
         val excluirClientes = ExcluirClientes(repositorio)
+        val exportarClientes = ExportarClientes(repositorio)
+        val importarBackup = ImportarBackupClientes(repositorio)
+        val arquivosExportacao: ArquivosExportacao = ArquivosExportacaoAndroid(app)
         /** Cadastro no app de Contatos (sem WRITE_CONTACTS: quem grava é o Contatos). */
         val agenda = AgendaDoCelularAndroid(app)
 

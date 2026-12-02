@@ -23,6 +23,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.systekna.zion.clientes.R
@@ -254,9 +256,20 @@ private fun DialogoTecladoPin(
         }
     }
 
+    DisposableEffect(Unit) {
+        onDispose {
+            coletados = List(etapas.size) { "" }
+            digitado = ""
+        }
+    }
+
     Dialog(
         onDismissRequest = { if (!ocupado) onCancelar() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = false,
+            securePolicy = SecureFlagPolicy.SecureOn,
+        ),
     ) {
         Column(Modifier.fillMaxSize().background(Surface1)) {
             ZionAppBar(

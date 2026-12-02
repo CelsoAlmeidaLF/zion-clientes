@@ -76,6 +76,7 @@ class ArquivosImagemAndroid(private val app: Application) : ArquivosImagem {
             val limites = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             (abrir(ref) ?: return false).use { BitmapFactory.decodeStream(it, null, limites) }
             if (limites.outWidth <= 0 || limites.outHeight <= 0) return false
+            if (limites.outWidth > MAX_DIMENSAO_ORIGEM || limites.outHeight > MAX_DIMENSAO_ORIGEM) return false
             val opcoes = BitmapFactory.Options().apply {
                 inSampleSize = Redimensionamento.amostragem(limites.outWidth, limites.outHeight)
             }
@@ -86,7 +87,12 @@ class ArquivosImagemAndroid(private val app: Application) : ArquivosImagem {
                     ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
                 }
             }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-            bitmap = prepararBitmap(decodificado, orientacao)
+            bitmap = try {
+                prepararBitmap(decodificado, orientacao)
+            } catch (t: Throwable) {
+                if (!decodificado.isRecycled) decodificado.recycle()
+                throw t
+            }
             FileOutputStream(temporario).use { bitmap.compress(Bitmap.CompressFormat.JPEG, Redimensionamento.QUALIDADE_JPEG, it) }
             if (!temporario.renameTo(destino)) { temporario.delete(); false } else true
         } catch (e: Exception) {
@@ -115,7 +121,10 @@ class ArquivosImagemAndroid(private val app: Application) : ArquivosImagem {
         return saida
     }
 
-    override fun existe(caminho: String): Boolean = File(caminho).isFile
+    override fun existe(caminho: String): Boolean {
+        val f = File(caminho)
+        return f.isFile && (dentroDe(pastaCompartilhar, f) || dentroDe(pastaModelos, f))
+    }
 
     override fun apagarImagemModelo(caminho: String) {
         val f = File(caminho)
@@ -127,12 +136,15 @@ class ArquivosImagemAndroid(private val app: Application) : ArquivosImagem {
         pastaCompartilhar.listFiles().orEmpty().filter { it.isFile }.map { ArquivoCache(it.name, it.lastModified()) }
 
     override fun apagarCompartilhar(nome: String) {
-        if (nome.contains('/') || nome.contains('\\')) return
-        File(pastaCompartilhar, nome).delete()
+        if (nome.isBlank() || nome == "." || nome == ".." || nome.contains('/') || nome.contains('\\')) return
+        val alvo = File(pastaCompartilhar, nome)
+        if (dentroDe(pastaCompartilhar, alvo)) alvo.delete()
     }
 
     companion object {
         const val PASTA_COMPARTILHAR = "compartilhar"
         const val PASTA_MODELOS = "modelos"
+        /** Guarda anti-DoS/OOM contra imagens malformadas (image bombs). */
+        const val MAX_DIMENSAO_ORIGEM = 20_000
     }
 }

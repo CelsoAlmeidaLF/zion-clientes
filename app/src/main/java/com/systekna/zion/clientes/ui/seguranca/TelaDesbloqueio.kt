@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,9 +77,10 @@ fun TelaDesbloqueio(vm: BloqueioViewModel, activity: FragmentActivity, bio: Biom
     var promptAberto by remember { mutableStateOf(false) }
 
     BackHandler { activity.moveTaskToBack(true) }
+    DisposableEffect(Unit) { onDispose { pin = "" } }
 
     fun biometria() {
-        if (promptAberto || !estado.biometriaAtiva) return
+        if (promptAberto || !estado.biometriaAtiva || espera > 0 || ocupado) return
         promptAberto = true
         pedirBiometria(activity, bio, "Desbloquear o ZION Clientes", null) { r ->
             promptAberto = false
@@ -95,8 +97,8 @@ fun TelaDesbloqueio(vm: BloqueioViewModel, activity: FragmentActivity, bio: Biom
     }
 
     // Ao aparecer (e ao voltar do segundo plano ainda trancado), oferece a impressão digital uma vez; a tecla fica sempre no teclado.
-    LifecycleResumeEffect(estado.biometriaAtiva) {
-        if (estado.biometriaAtiva) biometria()
+    LifecycleResumeEffect(estado.biometriaAtiva, espera) {
+        if (estado.biometriaAtiva && espera <= 0) biometria()
         onPauseOrDispose { }
     }
 

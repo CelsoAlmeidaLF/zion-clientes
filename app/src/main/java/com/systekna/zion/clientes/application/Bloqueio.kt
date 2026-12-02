@@ -156,9 +156,9 @@ class GerenciarBloqueio(
         return r
     }
 
-    /** Biometria aceita pelo BiometricPrompt (sucesso com CryptoObject). Só vale com a biometria ligada. */
+    /** Biometria aceita pelo BiometricPrompt (sucesso com CryptoObject). Só vale com a biometria ligada e fora de espera. */
     fun desbloquearComBiometria(): Boolean {
-        if (!estado().biometriaAtiva) return false
+        if (!estado().biometriaAtiva || esperaRestanteMs() > 0) return false
         tentativas.limpar()
         gate.desbloquear()
         return true
