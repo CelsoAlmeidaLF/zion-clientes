@@ -8,7 +8,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.Instant
 
-@Database(entities = [ClienteEntity::class, ModeloEntity::class], version = 2, exportSchema = true)
+@Database(entities = [ClienteEntity::class, ModeloEntity::class], version = 3, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun clienteDao(): ClienteDao
     abstract fun modeloDao(): ModeloDao
@@ -21,6 +21,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v2 para v3: coluna imagem em modelos_mensagem. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MigracaoSql.v2ParaV3().forEach { db.execSQL(it) }
+            }
+        }
+
         /** Instalação nova: semeia os modelos iniciais (só na criação; excluí-los não os recria). */
         private val semente = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
@@ -30,7 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun criar(context: Context): AppDatabase =
             Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "zion-clientes.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .addCallback(semente)
                 .build()
     }

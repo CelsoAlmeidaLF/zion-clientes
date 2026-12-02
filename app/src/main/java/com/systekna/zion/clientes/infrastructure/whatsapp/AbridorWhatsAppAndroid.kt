@@ -3,12 +3,17 @@ package com.systekna.zion.clientes.infrastructure.whatsapp
 import android.app.Activity
 import android.app.Application
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.core.content.FileProvider
 import com.systekna.zion.clientes.domain.AbridorWhatsApp
+import com.systekna.zion.clientes.domain.AppWhatsApp
+import com.systekna.zion.clientes.domain.PedidoImagem
 import com.systekna.zion.clientes.domain.ResultadoAbertura
+import java.io.File
 import java.lang.ref.WeakReference
 
 /**
@@ -24,6 +29,37 @@ class AbridorWhatsAppAndroid(private val app: Application) : AbridorWhatsApp {
     fun vincular(a: Activity) { atividade = WeakReference(a) }
 
     fun desvincular(a: Activity) { if (atividade?.get() === a) atividade = null }
+
+    override fun instalados(): List<AppWhatsApp> = AppWhatsApp.entries.filter { instalado(it.pacote) }
+
+    /**
+     * ACTION_SEND com a imagem (URI do FileProvider próprio, só leitura), o texto como legenda e, direto no pacote
+     * escolhido, o extra NÃO OFICIAL "jid" para abrir a conversa do cliente. Se o WhatsApp ignorar o jid, ele abre a
+     * escolha de contato (a interface avisa). setPackage impede o seletor do sistema: por isso a escolha é do app.
+     */
+    override fun abrirComImagem(pedido: PedidoImagem): ResultadoAbertura {
+        val ctx: Context = atividade?.get() ?: app
+        return try {
+            val uri = FileProvider.getUriForFile(app, "${app.packageName}.compartilhar", File(pedido.caminhoImagem))
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/*"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                if (pedido.texto.isNotEmpty()) putExtra(Intent.EXTRA_TEXT, pedido.texto)
+                pedido.jid?.let { putExtra(EXTRA_JID, it) }
+                setPackage(pedido.app.pacote)
+                clipData = ClipData.newRawUri(null, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (ctx === app) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+            ResultadoAbertura.ABERTO
+        } catch (e: ActivityNotFoundException) {
+            ResultadoAbertura.SEM_WHATSAPP
+        } catch (e: RuntimeException) {
+            // IllegalArgumentException (arquivo fora do FileProvider), SecurityException etc.: nunca derruba o app.
+            ResultadoAbertura.FALHA
+        }
+    }
 
     override fun abrir(url: String): ResultadoAbertura {
         val instalados = PACOTES.filter { instalado(it) }
@@ -52,6 +88,8 @@ class AbridorWhatsAppAndroid(private val app: Application) : AbridorWhatsApp {
     }
 
     companion object {
-        val PACOTES = listOf("com.whatsapp", "com.whatsapp.w4b")
+        val PACOTES = AppWhatsApp.entries.map { it.pacote }
+        /** Extra não oficial: o WhatsApp pode ignorá-lo em versões futuras. */
+        const val EXTRA_JID = "jid"
     }
 }

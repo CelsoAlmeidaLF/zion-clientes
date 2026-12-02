@@ -51,7 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.domain.Aniversario
 import com.systekna.zion.clientes.domain.Cliente
-import com.systekna.zion.clientes.ui.envio.AvisoDialog
+import com.systekna.zion.clientes.ui.envio.EnvioDialogos
 import com.systekna.zion.clientes.ui.envio.EnvioViewModel
 import com.systekna.zion.clientes.ui.envio.EscolherMensagemDialog
 import com.systekna.zion.clientes.domain.Telefone
@@ -103,7 +103,6 @@ fun FormScreen(vm: FormViewModel, envio: EnvioViewModel, onConcluir: () -> Unit,
     var forcarAno by remember { mutableStateOf(false) }
     var mensagem by remember { mutableStateOf(false) }
     val modelos by envio.modelos.collectAsStateWithLifecycle()
-    val aviso by envio.aviso.collectAsStateWithLifecycle()
 
     LaunchedEffect(s.concluido) { if (s.concluido) onConcluir() }
     LaunchedEffect(s.naoEncontrado) { if (s.naoEncontrado) onVoltar() }
@@ -175,12 +174,12 @@ fun FormScreen(vm: FormViewModel, envio: EnvioViewModel, onConcluir: () -> Unit,
         val agora = Instant.now().toString()
         val clienteTela = Cliente(s.id!!, s.nome.trim(), s.celular, s.aniversario, agora, agora)
         EscolherMensagemDialog(
-            modelos = modelos, exemplo = clienteTela, modoFila = false, total = 1, modeloInicialId = null,
-            onConfirmar = { texto -> envio.abrirIndividual(clienteTela, texto); mensagem = false },
+            modelos = modelos, exemplo = clienteTela, modoFila = false, total = 1, modeloInicialId = null, envio = envio,
+            onConfirmar = { texto, imagem -> envio.abrirIndividual(clienteTela, texto, imagem); mensagem = false },
             onCancelar = { mensagem = false },
         )
     }
-    aviso?.let { AvisoDialog(it, envio::dispensarAviso) }
+    EnvioDialogos(envio)
 
     if (confirmarExclusao) {
         ConfirmarExclusao(s.nome.ifBlank { "Este cliente" }, onConfirmar = { confirmarExclusao = false; vm.excluir() }, onCancelar = { confirmarExclusao = false })

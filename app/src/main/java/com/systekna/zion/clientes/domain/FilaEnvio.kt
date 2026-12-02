@@ -16,6 +16,8 @@ data class FilaEnvio(
     val abertos: Int = 0,
     val pulados: Int = 0,
     val parada: Boolean = false,
+    /** Caminho da cópia em cache da imagem enviada a todos (ou null: só texto). */
+    val imagem: String? = null,
 ) {
     val total: Int get() = clienteIds.size
     val encerrada: Boolean get() = parada || indice >= total
@@ -43,9 +45,9 @@ data class FilaEnvio(
 
     companion object {
         /** Null se não houver ninguém (fila vazia não existe). Ids repetidos são removidos. */
-        fun criar(clienteIds: List<String>, corpo: String): FilaEnvio? {
+        fun criar(clienteIds: List<String>, corpo: String, imagem: String? = null): FilaEnvio? {
             val ids = clienteIds.distinct()
-            return if (ids.isEmpty()) null else FilaEnvio(ids, corpo)
+            return if (ids.isEmpty()) null else FilaEnvio(ids, corpo, imagem = imagem?.takeIf { it.isNotBlank() })
         }
     }
 }

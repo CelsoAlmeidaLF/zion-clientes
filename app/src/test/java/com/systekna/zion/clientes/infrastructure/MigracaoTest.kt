@@ -81,4 +81,63 @@ class MigracaoTest {
         repeat(2) { MigracaoSql.sementes("2026-12-02T00:00:00Z").forEach { exec(it) } }
         assertEquals(3, consulta("SELECT COUNT(*) FROM modelos_mensagem")[0][0]!!.toInt())
     }
+
+    // ---- v2 para v3: coluna imagem em modelos_mensagem ----
+
+    private fun criarV2ComDados() {
+        createSqls(2).values.forEach { exec(it) }
+        exec("CREATE UNIQUE INDEX IF NOT EXISTS `index_clientes_chave_celular` ON `clientes` (`chave_celular`)")
+        exec("INSERT INTO clientes VALUES ('id1','Ana','11911112222','11911112222','1990-05-04','2026-12-01T10:00:00Z','2026-12-01T10:00:00Z','2026-12-01')")
+        exec("INSERT INTO clientes VALUES ('id2','Bia','11933334444','11933334444',NULL,'2026-12-01T11:00:00Z','2026-12-01T11:00:00Z',NULL)")
+        MigracaoSql.sementes("2026-12-01T00:00:00Z").forEach { exec(it) }
+        exec("INSERT INTO modelos_mensagem VALUES ('meu','Meu modelo','Oi {nome}, até ''breve''','2026-12-01T12:00:00Z','2026-12-01T12:30:00Z')")
+    }
+
+    @Test fun v2_para_v3_preserva_clientes_e_modelos_e_deixa_imagem_nula() {
+        criarV2ComDados()
+        MigracaoSql.v2ParaV3().forEach { exec(it) }
+
+        assertEquals(2, consulta("SELECT COUNT(*) FROM clientes")[0][0]!!.toInt())
+        assertEquals(
+            listOf("Ana", "11911112222", "1990-05-04", "2026-12-01"),
+            consulta("SELECT nome, celular, aniversario, ultima_mensagem FROM clientes WHERE id='id1'")[0],
+        )
+        assertEquals(4, consulta("SELECT COUNT(*) FROM modelos_mensagem")[0][0]!!.toInt())
+        val meu = consulta("SELECT titulo, corpo, criado_em, atualizado_em, imagem FROM modelos_mensagem WHERE id='meu'")[0]
+        assertEquals(listOf("Meu modelo", "Oi {nome}, até 'breve'", "2026-12-01T12:00:00Z", "2026-12-01T12:30:00Z", null), meu)
+        assertEquals(0, consulta("SELECT COUNT(*) FROM modelos_mensagem WHERE imagem IS NOT NULL")[0][0]!!.toInt())
+    }
+
+    @Test fun v2_para_v3_permite_gravar_o_caminho_da_imagem() {
+        criarV2ComDados()
+        MigracaoSql.v2ParaV3().forEach { exec(it) }
+        exec("UPDATE modelos_mensagem SET imagem='/data/user/0/app/files/modelos/meu.jpg' WHERE id='meu'")
+        assertEquals("/data/user/0/app/files/modelos/meu.jpg", consulta("SELECT imagem FROM modelos_mensagem WHERE id='meu'")[0][0])
+    }
+
+    @Test fun colunas_resultantes_v3_batem_com_o_esquema_3_exportado_pelo_room() {
+        criarV2ComDados()
+        MigracaoSql.v2ParaV3().forEach { exec(it) }
+        val v3 = createSqls(3)
+        for (tabela in listOf("clientes", "modelos_mensagem")) {
+            val migrada = consulta("SELECT name, type, \"notnull\", pk FROM pragma_table_info('$tabela') ORDER BY name")
+            DriverManager.getConnection("jdbc:sqlite::memory:").use { limpo ->
+                limpo.createStatement().use { it.execute(v3.getValue(tabela)) }
+                val esperada = limpo.createStatement().use { st ->
+                    st.executeQuery("SELECT name, type, \"notnull\", pk FROM pragma_table_info('$tabela') ORDER BY name").use { rs ->
+                        buildList { while (rs.next()) add((1..4).map { rs.getString(it) }) }
+                    }
+                }
+                assertEquals("tabela $tabela", esperada, migrada)
+            }
+        }
+    }
+
+    @Test fun cadeia_v1_para_v3_termina_com_a_imagem_e_os_tres_modelos() {
+        criarV1ComClientes()
+        MigracaoSql.v1ParaV2("2026-12-02T00:00:00Z").forEach { exec(it) }
+        MigracaoSql.v2ParaV3().forEach { exec(it) }
+        assertEquals(3, consulta("SELECT COUNT(*) FROM modelos_mensagem WHERE imagem IS NULL")[0][0]!!.toInt())
+        assertEquals(2, consulta("SELECT COUNT(*) FROM clientes")[0][0]!!.toInt())
+    }
 }

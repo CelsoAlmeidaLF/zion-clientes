@@ -17,11 +17,68 @@ interface ClienteRepository {
 }
 
 /** Resultado de tentar abrir o WhatsApp. */
-enum class ResultadoAbertura { ABERTO, SEM_WHATSAPP, FALHA, TEXTO_LONGO }
+enum class ResultadoAbertura {
+    ABERTO, SEM_WHATSAPP, FALHA, TEXTO_LONGO,
+
+    /** A imagem não existe mais ou não pôde ser copiada para compartilhar. */
+    IMAGEM_INDISPONIVEL,
+
+    /** Os dois WhatsApp estão instalados e o usuário ainda não escolheu qual usar com imagem. */
+    ESCOLHER_WHATSAPP,
+}
+
+/** Os dois aplicativos que o envio com imagem sabe abrir (pacote usado em setPackage). */
+enum class AppWhatsApp(val pacote: String, val rotulo: String) {
+    WHATSAPP("com.whatsapp", "WhatsApp"),
+    BUSINESS("com.whatsapp.w4b", "WhatsApp Business"),
+}
+
+/** Dados para abrir o WhatsApp com uma imagem (ACTION_SEND): [caminhoImagem] já está no cache de compartilhar. */
+data class PedidoImagem(val texto: String, val caminhoImagem: String, val jid: String?, val app: AppWhatsApp)
 
 /** Porta de saída: abre o WhatsApp numa conversa já com o texto pronto. Nunca envia sozinho. */
 interface AbridorWhatsApp {
+    /** Sem imagem: abre o link wa.me (o Android decide entre os WhatsApp instalados). */
     fun abrir(url: String): ResultadoAbertura
+
+    /** Quais WhatsApp estão instalados, na ordem de [AppWhatsApp]. */
+    fun instalados(): List<AppWhatsApp>
+
+    /** Com imagem: ACTION_SEND direto no [PedidoImagem.app]. */
+    fun abrirComImagem(pedido: PedidoImagem): ResultadoAbertura
+}
+
+/** Porta de saída: qual WhatsApp usar no envio com imagem quando os dois estão instalados. */
+interface PreferenciaWhatsApp {
+    var preferido: AppWhatsApp?
+}
+
+/** Arquivo do cache de compartilhar, com a data da última modificação (ms desde 1970). */
+data class ArquivoCache(val nome: String, val modificadoEm: Long)
+
+/**
+ * Porta de saída: arquivos de imagem. "ref" é um caminho de arquivo do app ou a URI (texto) devolvida pelo
+ * seletor de fotos. As cópias para compartilhar ficam em cacheDir/compartilhar; as imagens de modelo,
+ * em filesDir/modelos/<id>.jpg (reduzidas).
+ */
+interface ArquivosImagem {
+    /**
+     * Leva [ref] para o cache de compartilhar e devolve o caminho; se já estiver lá, devolve o mesmo. Imagem de fora
+     * (seletor) é reduzida a 1600 px e regravada como JPEG; a de modelo (já reduzida) só é copiada. Null se falhar.
+     */
+    suspend fun copiarParaCompartilhar(ref: String): String?
+
+    /** Reduz (lado maior até 1600 px, JPEG ~85) e grava a imagem do modelo. Devolve o caminho ou null se falhar. */
+    suspend fun importarParaModelo(modeloId: String, ref: String): String?
+
+    fun existe(caminho: String): Boolean
+
+    /** Apaga a imagem de um modelo (só aceita caminhos da pasta de modelos). */
+    fun apagarImagemModelo(caminho: String)
+
+    fun listarCompartilhar(): List<ArquivoCache>
+
+    fun apagarCompartilhar(nome: String)
 }
 
 /** Porta de saída: persistência dos modelos de mensagem. */

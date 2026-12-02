@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Única permissão: ler a agenda do aparelho. Sem INTERNET: os dados nunca saem do celular. O WhatsApp é aberto por intent; o app não envia nada. -->
+    <!-- Única permissão: ler a agenda do aparelho. Sem INTERNET: os dados nunca saem do celular. O WhatsApp é aberto por intent; o app não envia nada.
+         Imagens: sem permissão de mídia (seletor de fotos do sistema). -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <!-- Visibilidade de pacotes (API 30+): só para saber se o WhatsApp / WhatsApp Business está instalado.
@@ -30,5 +31,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Entrega a cópia da imagem (cache/compartilhar) ao WhatsApp, só leitura e por URI temporária.
+             Não exportado: nada além dessa pasta é visível. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.compartilhar"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/compartilhar_paths" />
+        </provider>
     </application>
 </manifest>

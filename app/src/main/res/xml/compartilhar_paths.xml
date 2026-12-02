@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Única pasta visível ao FileProvider: cacheDir/compartilhar (cópias descartáveis das imagens enviadas). -->
+<paths>
+    <cache-path name="compartilhar" path="compartilhar/" />
+</paths>

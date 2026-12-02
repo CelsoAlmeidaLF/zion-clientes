@@ -4,7 +4,12 @@ import android.app.Application
 import com.systekna.zion.clientes.application.AbrirMensagem
 import com.systekna.zion.clientes.application.ExcluirCliente
 import com.systekna.zion.clientes.application.ExcluirModelo
+import com.systekna.zion.clientes.application.LimparCompartilhar
 import com.systekna.zion.clientes.application.ListarModelos
+import com.systekna.zion.clientes.application.PrepararImagem
+import com.systekna.zion.clientes.domain.ArquivosImagem
+import com.systekna.zion.clientes.infrastructure.arquivos.ArquivosImagemAndroid
+import com.systekna.zion.clientes.infrastructure.whatsapp.PreferenciaWhatsAppAndroid
 import com.systekna.zion.clientes.application.SalvarModelo
 import com.systekna.zion.clientes.domain.ModeloRepository
 import com.systekna.zion.clientes.infrastructure.db.RoomModeloRepository
@@ -32,10 +37,13 @@ class ZionClientesApp : Application() {
         val repositorio: ClienteRepository = RoomClienteRepository(banco.clienteDao())
         val modelos: ModeloRepository = RoomModeloRepository(banco.modeloDao())
         val abridorWhatsApp = AbridorWhatsAppAndroid(app)
+        val arquivos: ArquivosImagem = ArquivosImagemAndroid(app)
         val listarModelos = ListarModelos(modelos)
-        val salvarModelo = SalvarModelo(modelos)
-        val excluirModelo = ExcluirModelo(modelos)
-        val abrirMensagem = AbrirMensagem(repositorio, abridorWhatsApp)
+        val salvarModelo = SalvarModelo(modelos, arquivos)
+        val excluirModelo = ExcluirModelo(modelos, arquivos)
+        val prepararImagem = PrepararImagem(arquivos)
+        val limparCompartilhar = LimparCompartilhar(arquivos)
+        val abrirMensagem = AbrirMensagem(repositorio, abridorWhatsApp, arquivos, PreferenciaWhatsAppAndroid(app))
         private val fonteContatos = ContactsContractFonte(app.contentResolver)
         val listarClientes = ListarClientes(repositorio)
         val salvarCliente = SalvarCliente(repositorio)

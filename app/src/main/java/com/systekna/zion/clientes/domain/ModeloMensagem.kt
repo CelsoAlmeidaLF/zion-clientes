@@ -10,6 +10,8 @@ data class ModeloMensagem(
     val corpo: String,
     val criadoEm: String,
     val atualizadoEm: String,
+    /** Caminho absoluto da imagem fixa do modelo (filesDir/modelos/<id>.jpg), ou null. */
+    val imagem: String? = null,
 ) {
     companion object {
         /** Id fixo do modelo inicial usado como padrão na tela de aniversariantes. */
@@ -20,9 +22,12 @@ data class ModeloMensagem(
         const val TITULO_MAX = 60
         const val CORPO_MAX = 1000
 
-        fun novo(titulo: String, corpo: String, agora: Instant = Instant.now(), id: String = UUID.randomUUID().toString()): ModeloMensagem {
+        fun novo(
+            titulo: String, corpo: String, agora: Instant = Instant.now(),
+            id: String = UUID.randomUUID().toString(), imagem: String? = null,
+        ): ModeloMensagem {
             val ts = agora.toString()
-            return ModeloMensagem(id, titulo, corpo, ts, ts)
+            return ModeloMensagem(id, titulo, corpo, ts, ts, imagem)
         }
 
         /** Modelos que acompanham o app (editáveis e excluíveis). Também semeados pela migração v1 para v2. */

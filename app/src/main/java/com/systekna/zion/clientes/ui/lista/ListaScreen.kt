@@ -46,7 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.domain.UltimaMensagem
-import com.systekna.zion.clientes.ui.envio.AvisoDialog
+import com.systekna.zion.clientes.ui.envio.EnvioDialogos
 import com.systekna.zion.clientes.ui.envio.EnvioViewModel
 import com.systekna.zion.clientes.ui.envio.EscolherMensagemDialog
 import kotlinx.coroutines.launch
@@ -91,7 +91,6 @@ fun ListaScreen(
     val aniversHoje by vm.aniversariantesHoje.collectAsStateWithLifecycle()
     val modelos by envio.modelos.collectAsStateWithLifecycle()
     val fila by envio.filaUi.collectAsStateWithLifecycle()
-    val aviso by envio.aviso.collectAsStateWithLifecycle()
     val escopo = rememberCoroutineScope()
     var paraExcluir by remember { mutableStateOf<Cliente?>(null) }
     var individual by remember { mutableStateOf<Cliente?>(null) }
@@ -216,22 +215,22 @@ fun ListaScreen(
     }
     individual?.let { c ->
         EscolherMensagemDialog(
-            modelos = modelos, exemplo = c, modoFila = false, total = 1, modeloInicialId = null,
-            onConfirmar = { texto -> envio.abrirIndividual(c, texto); individual = null },
+            modelos = modelos, exemplo = c, modoFila = false, total = 1, modeloInicialId = null, envio = envio,
+            onConfirmar = { texto, imagem -> envio.abrirIndividual(c, texto, imagem); individual = null },
             onCancelar = { individual = null },
         )
     }
     paraFila?.let { alvo ->
         EscolherMensagemDialog(
-            modelos = modelos, exemplo = alvo.firstOrNull(), modoFila = true, total = alvo.size, modeloInicialId = null,
-            onConfirmar = { corpo ->
+            modelos = modelos, exemplo = alvo.firstOrNull(), modoFila = true, total = alvo.size, modeloInicialId = null, envio = envio,
+            onConfirmar = { corpo, imagem ->
                 paraFila = null
-                envio.iniciarFila(alvo.map { it.id }, corpo) { vm.sairSelecao(); onFila() }
+                envio.iniciarFila(alvo.map { it.id }, corpo, imagem) { vm.sairSelecao(); onFila() }
             },
             onCancelar = { paraFila = null },
         )
     }
-    aviso?.let { AvisoDialog(it, envio::dispensarAviso) }
+    EnvioDialogos(envio)
 }
 
 @Composable

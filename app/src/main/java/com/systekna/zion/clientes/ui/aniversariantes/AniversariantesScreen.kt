@@ -39,7 +39,7 @@ import com.systekna.zion.clientes.domain.Telefone
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
-import com.systekna.zion.clientes.ui.envio.AvisoDialog
+import com.systekna.zion.clientes.ui.envio.EnvioDialogos
 import com.systekna.zion.clientes.ui.envio.EnvioViewModel
 import com.systekna.zion.clientes.ui.envio.EscolherMensagemDialog
 import com.systekna.zion.clientes.ui.theme.Action
@@ -57,7 +57,6 @@ fun AniversariantesScreen(vm: AniversariantesViewModel, envio: EnvioViewModel, o
     val periodo by vm.periodo.collectAsStateWithLifecycle()
     val lista by vm.lista.collectAsStateWithLifecycle()
     val modelos by envio.modelos.collectAsStateWithLifecycle()
-    val aviso by envio.aviso.collectAsStateWithLifecycle()
     var individual by remember { mutableStateOf<Cliente?>(null) }
     var emFila by remember { mutableStateOf(false) }
 
@@ -115,8 +114,8 @@ fun AniversariantesScreen(vm: AniversariantesViewModel, envio: EnvioViewModel, o
     // Modelo "Aniversário" já escolhido (se ele foi excluído, abre sem seleção).
     individual?.let { c ->
         EscolherMensagemDialog(
-            modelos = modelos, exemplo = c, modoFila = false, total = 1, modeloInicialId = ModeloMensagem.ID_ANIVERSARIO,
-            onConfirmar = { texto -> envio.abrirIndividual(c, texto); individual = null },
+            modelos = modelos, exemplo = c, modoFila = false, total = 1, modeloInicialId = ModeloMensagem.ID_ANIVERSARIO, envio = envio,
+            onConfirmar = { texto, imagem -> envio.abrirIndividual(c, texto, imagem); individual = null },
             onCancelar = { individual = null },
         )
     }
@@ -124,11 +123,12 @@ fun AniversariantesScreen(vm: AniversariantesViewModel, envio: EnvioViewModel, o
         val itens = lista.orEmpty()
         EscolherMensagemDialog(
             modelos = modelos, exemplo = itens.firstOrNull(), modoFila = true, total = itens.size, modeloInicialId = ModeloMensagem.ID_ANIVERSARIO,
-            onConfirmar = { corpo -> emFila = false; envio.iniciarFila(itens.map { it.id }, corpo, onFilaIniciada) },
+            envio = envio,
+            onConfirmar = { corpo, imagem -> emFila = false; envio.iniciarFila(itens.map { it.id }, corpo, imagem, onFilaIniciada) },
             onCancelar = { emFila = false },
         )
     }
-    aviso?.let { AvisoDialog(it, envio::dispensarAviso) }
+    EnvioDialogos(envio)
 }
 
 @Composable

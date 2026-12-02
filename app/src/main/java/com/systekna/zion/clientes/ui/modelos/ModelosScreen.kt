@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.domain.ModeloMensagem
+import com.systekna.zion.clientes.ui.componentes.AnexoImagem
+import com.systekna.zion.clientes.ui.componentes.Miniatura
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
 import com.systekna.zion.clientes.ui.theme.Action
@@ -85,6 +87,9 @@ fun ModelosScreen(vm: ModelosViewModel, onVoltar: () -> Unit) {
                                 .padding(start = Dimens.Space5, top = Dimens.Space2, bottom = Dimens.Space2),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            if (m.imagem != null) {
+                                Miniatura(m.imagem, 40.dp, "Modelo com imagem", Modifier.padding(end = Dimens.Space3), versao = m.atualizadoEm)
+                            }
                             Column(Modifier.weight(1f)) {
                                 Text(m.titulo, style = MaterialTheme.typography.titleMedium, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(m.corpo, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -125,6 +130,15 @@ fun ModelosScreen(vm: ModelosViewModel, onVoltar: () -> Unit) {
                         isError = e.erroCorpo != null, supportingText = e.erroCorpo?.let { { Text(it) } },
                         modifier = Modifier.fillMaxWidth(), shape = RadiusMd, colors = camposModelo(),
                     )
+                    AnexoImagem(
+                        imagem = e.imagem, copiar = vm::copiarEscolhida,
+                        onAlterar = vm::trocarImagem, onRemover = vm::removerImagem,
+                    )
+                    Text(
+                        "Imagem opcional: já vem anexada ao enviar com este modelo (pode ser trocada ou removida em cada envio). É guardada reduzida, só neste aparelho.",
+                        style = MaterialTheme.typography.bodySmall, color = TextSecondary,
+                    )
+                    e.erroImagem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = DangerText) }
                     Text(
                         "Variáveis: {nome} (nome completo), {primeiro_nome} e {aniversario} (dd/mm). Uma variável desconhecida fica como foi escrita.",
                         style = MaterialTheme.typography.bodySmall, color = TextSecondary,

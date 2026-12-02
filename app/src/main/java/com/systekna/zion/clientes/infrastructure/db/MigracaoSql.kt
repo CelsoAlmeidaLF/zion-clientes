@@ -14,6 +14,11 @@ object MigracaoSql {
     /** Coluna nova e anulável: os clientes existentes ficam intactos (ultima_mensagem = NULL). */
     const val ADICIONAR_ULTIMA_MENSAGEM = "ALTER TABLE `clientes` ADD COLUMN `ultima_mensagem` TEXT"
 
+    /** v2 para v3: coluna anulável com o caminho da imagem do modelo; clientes e modelos existentes ficam intactos. */
+    const val ADICIONAR_IMAGEM_MODELO = "ALTER TABLE `modelos_mensagem` ADD COLUMN `imagem` TEXT"
+
+    fun v2ParaV3(): List<String> = listOf(ADICIONAR_IMAGEM_MODELO)
+
     private fun literal(s: String) = "'" + s.replace("'", "''") + "'"
 
     /** INSERTs dos 3 modelos iniciais (instalação nova e migração). */

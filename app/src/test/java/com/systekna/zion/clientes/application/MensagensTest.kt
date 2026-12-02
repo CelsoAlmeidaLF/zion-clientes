@@ -29,7 +29,11 @@ class ModeloRepoFalso : ModeloRepository {
 
 class AbridorFalso(var resultado: ResultadoAbertura = ResultadoAbertura.ABERTO) : AbridorWhatsApp {
     val urls = mutableListOf<String>()
+    val pedidos = mutableListOf<com.systekna.zion.clientes.domain.PedidoImagem>()
+    var instalados: List<com.systekna.zion.clientes.domain.AppWhatsApp> = listOf(com.systekna.zion.clientes.domain.AppWhatsApp.WHATSAPP)
     override fun abrir(url: String): ResultadoAbertura { urls += url; return resultado }
+    override fun instalados() = instalados
+    override fun abrirComImagem(pedido: com.systekna.zion.clientes.domain.PedidoImagem): ResultadoAbertura { pedidos += pedido; return resultado }
 }
 
 private val T0 = Instant.parse("2026-12-02T10:00:00Z")

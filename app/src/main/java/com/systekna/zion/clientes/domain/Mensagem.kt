@@ -39,6 +39,12 @@ object WhatsAppLink {
         return "55" + Telefone.normalizar(celular)
     }
 
+    /**
+     * JID do contato para o extra não oficial "jid" do WhatsApp: "55DDNNNNNNNNN@s.whatsapp.net".
+     * Null se o celular não for válido (nunca monta um jid com número duvidoso).
+     */
+    fun jid(celular: String): String? = numeroInternacional(celular)?.let { "$it@s.whatsapp.net" }
+
     /** Percent-encoding UTF-8 estrito: espaço vira %20 (nunca +), quebra de linha %0A, & + # viram %26 %2B %23. */
     fun codificar(texto: String): String =
         URLEncoder.encode(texto, "UTF-8").replace("+", "%20")

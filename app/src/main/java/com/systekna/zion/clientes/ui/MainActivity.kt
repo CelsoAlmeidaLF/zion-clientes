@@ -49,6 +49,10 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         val c = (application as ZionClientesApp).container
+        // Ao abrir o app: apaga do cache de compartilhar o que passou de 24 h (as imagens de modelo ficam intactas).
+        if (savedInstanceState == null) {
+            Thread { runCatching { c.limparCompartilhar() } }.start()
+        }
         c.abridorWhatsApp.vincular(this)
         setContent {
             ZionTheme {
@@ -56,7 +60,7 @@ class MainActivity : ComponentActivity() {
                     val nav = rememberNavController()
                     // Escopo da Activity: a fila de envio é única e sobrevive a rotação/segundo plano.
                     val envio = viewModel<EnvioViewModel>(factory = viewModelFactory {
-                        initializer { EnvioViewModel(createSavedStateHandle(), c.listarModelos, c.repositorio, c.abrirMensagem) }
+                        initializer { EnvioViewModel(createSavedStateHandle(), c.listarModelos, c.repositorio, c.abrirMensagem, c.prepararImagem) }
                     })
                     NavHost(nav, startDestination = "lista") {
                         composable("lista") {
@@ -78,7 +82,7 @@ class MainActivity : ComponentActivity() {
                             FormScreen(vm, envio, onConcluir = { nav.popBackStack() }, onVoltar = { nav.popBackStack() })
                         }
                         composable("modelos") {
-                            val vm = viewModel<ModelosViewModel>(factory = viewModelFactory { initializer { ModelosViewModel(c.listarModelos, c.salvarModelo, c.excluirModelo) } })
+                            val vm = viewModel<ModelosViewModel>(factory = viewModelFactory { initializer { ModelosViewModel(c.listarModelos, c.salvarModelo, c.excluirModelo, c.prepararImagem) } })
                             ModelosScreen(vm, onVoltar = { nav.popBackStack() })
                         }
                         composable("aniversariantes") {

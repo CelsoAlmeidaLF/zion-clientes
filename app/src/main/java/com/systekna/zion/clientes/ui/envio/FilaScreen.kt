@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -13,9 +15,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -24,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
 import com.systekna.zion.clientes.ui.componentes.BotaoContorno
+import com.systekna.zion.clientes.ui.componentes.EscolherImagemBotao
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
 import com.systekna.zion.clientes.ui.theme.Action
 import com.systekna.zion.clientes.ui.theme.BorderCard
@@ -31,6 +36,7 @@ import com.systekna.zion.clientes.ui.theme.BorderDefault
 import com.systekna.zion.clientes.ui.theme.Dimens
 import com.systekna.zion.clientes.ui.theme.RadiusMd
 import com.systekna.zion.clientes.ui.theme.Surface0
+import com.systekna.zion.clientes.ui.theme.TextMuted
 import com.systekna.zion.clientes.ui.theme.TextPrimary
 import com.systekna.zion.clientes.ui.theme.TextSecondary
 
@@ -42,7 +48,7 @@ import com.systekna.zion.clientes.ui.theme.TextSecondary
 fun FilaScreen(vm: EnvioViewModel, onSair: () -> Unit) {
     val ui by vm.filaUi.collectAsStateWithLifecycle()
     val fila by vm.fila.collectAsStateWithLifecycle()
-    val aviso by vm.aviso.collectAsStateWithLifecycle()
+    val whatsApp by vm.whatsApp.collectAsStateWithLifecycle()
 
     // Sem fila (já concluída ou nunca existiu): volta para a lista.
     LaunchedEffect(fila) { if (fila == null) onSair() }
@@ -92,6 +98,20 @@ fun FilaScreen(vm: EnvioViewModel, onSair: () -> Unit) {
                 }
             }
             Text("Envio um a um, por regra do WhatsApp e para não bloquear o número.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            if (u.comImagem && !u.encerrada) {
+                Text(
+                    "Fila com imagem: o app tenta abrir direto a conversa do cliente indicado. Se o WhatsApp pedir para escolher o contato, escolha o cliente da vez e toque em Enviar.",
+                    style = MaterialTheme.typography.bodySmall, color = TextMuted,
+                )
+                if (whatsApp.doisInstalados) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Abrir com: ${whatsApp.preferido?.rotulo ?: "o app pergunta ao abrir"}", style = MaterialTheme.typography.bodySmall, color = TextSecondary, modifier = Modifier.weight(1f))
+                        TextButton(onClick = vm::trocarWhatsApp, modifier = Modifier.heightIn(min = Dimens.TouchMin)) {
+                            Text(if (whatsApp.preferido == null) "Escolher" else "Trocar", color = Action, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
         }
         Column(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(Dimens.Space5),
@@ -110,10 +130,15 @@ fun FilaScreen(vm: EnvioViewModel, onSair: () -> Unit) {
                 }
                 else -> {
                     BotaoAcao("Abrir WhatsApp de ${u.atualNome ?: "cliente"}", vm::abrirAtual, Modifier.fillMaxWidth())
+                    if (u.comImagem) {
+                        // Se a cópia da imagem sumiu, é aqui que a fila sai do impasse.
+                        EscolherImagemBotao("Escolher imagem", vm::copiarEscolhida, vm::trocarImagemDaFila, Modifier.fillMaxWidth())
+                        BotaoContorno("Seguir sem imagem", vm::seguirSemImagem, Modifier.fillMaxWidth())
+                    }
                     BotaoContorno("Parar", vm::parar, Modifier.fillMaxWidth(), perigo = true)
                 }
             }
         }
     }
-    aviso?.let { AvisoDialog(it, vm::dispensarAviso) }
+    EnvioDialogos(vm)
 }

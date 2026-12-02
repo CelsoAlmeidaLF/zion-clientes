@@ -2,7 +2,9 @@ package com.systekna.zion.clientes.ui.modelos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.systekna.zion.clientes.application.AlteracaoImagem
 import com.systekna.zion.clientes.application.ExcluirModelo
+import com.systekna.zion.clientes.application.PrepararImagem
 import com.systekna.zion.clientes.application.ListarModelos
 import com.systekna.zion.clientes.application.ResultadoSalvarModelo
 import com.systekna.zion.clientes.application.SalvarModelo
@@ -21,12 +23,17 @@ data class EdicaoModelo(
     val corpo: String = "",
     val erroTitulo: String? = null,
     val erroCorpo: String? = null,
+    val erroImagem: String? = null,
+    /** Imagem mostrada: o arquivo atual do modelo ou a cópia em cache da escolhida agora. */
+    val imagem: String? = null,
+    val alteracaoImagem: AlteracaoImagem = AlteracaoImagem.Manter,
 )
 
 class ModelosViewModel(
     listar: ListarModelos,
     private val salvar: SalvarModelo,
     private val excluir: ExcluirModelo,
+    private val prepararImagem: PrepararImagem? = null,
 ) : ViewModel() {
 
     /** null enquanto a primeira leitura não chegou. */
@@ -38,20 +45,27 @@ class ModelosViewModel(
 
     fun novo() { _edicao.value = EdicaoModelo() }
 
-    fun editar(m: ModeloMensagem) { _edicao.value = EdicaoModelo(m.id, m.titulo, m.corpo) }
+    fun editar(m: ModeloMensagem) { _edicao.value = EdicaoModelo(m.id, m.titulo, m.corpo, imagem = m.imagem) }
 
     fun alterarTitulo(v: String) = _edicao.update { it?.copy(titulo = v, erroTitulo = null) }
 
     fun alterarCorpo(v: String) = _edicao.update { it?.copy(corpo = v, erroCorpo = null) }
+
+    /** Copia a foto escolhida para o cache e a deixa como nova imagem (gravada reduzida só ao salvar). */
+    suspend fun copiarEscolhida(uri: String): String? = prepararImagem?.invoke(uri)
+
+    fun trocarImagem(caminho: String) = _edicao.update { it?.copy(imagem = caminho, alteracaoImagem = AlteracaoImagem.Nova(caminho), erroImagem = null) }
+
+    fun removerImagem() = _edicao.update { it?.copy(imagem = null, alteracaoImagem = AlteracaoImagem.Remover, erroImagem = null) }
 
     fun cancelar() { _edicao.value = null }
 
     fun salvar() {
         val e = _edicao.value ?: return
         viewModelScope.launch {
-            when (val r = salvar(e.id, e.titulo, e.corpo)) {
+            when (val r = salvar(e.id, e.titulo, e.corpo, e.alteracaoImagem)) {
                 is ResultadoSalvarModelo.Sucesso -> _edicao.value = null
-                is ResultadoSalvarModelo.Invalido -> _edicao.update { it?.copy(erroTitulo = r.erroTitulo, erroCorpo = r.erroCorpo) }
+                is ResultadoSalvarModelo.Invalido -> _edicao.update { it?.copy(erroTitulo = r.erroTitulo, erroCorpo = r.erroCorpo, erroImagem = r.erroImagem) }
             }
         }
     }
