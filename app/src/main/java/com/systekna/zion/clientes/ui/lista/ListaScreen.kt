@@ -83,6 +83,7 @@ fun ListaScreen(
     onModelos: () -> Unit,
     onAniversariantes: () -> Unit,
     onFila: () -> Unit,
+    onConfiguracoes: () -> Unit,
 ) {
     val clientes by vm.clientes.collectAsStateWithLifecycle()
     val busca by vm.busca.collectAsStateWithLifecycle()
@@ -132,6 +133,9 @@ fun ListaScreen(
                         }
                         IconButton(onClick = onImportar, Modifier.size(Dimens.TouchMin)) {
                             ZIcon(R.drawable.ic_download, "Importar contatos do celular", tint = TextOnColor)
+                        }
+                        IconButton(onClick = onConfiguracoes, Modifier.size(Dimens.TouchMin)) {
+                            ZIcon(R.drawable.ic_settings, "Configurações", tint = TextOnColor)
                         }
                     },
                 )

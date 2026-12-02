@@ -41,11 +41,15 @@ O app **não envia nada sozinho**: ele abre o WhatsApp (ou o WhatsApp Business) 
 - Uma fila com imagem aberta por mais de 24 h pode perder a cópia no cache se o app for reaberto nesse intervalo; o app avisa e a tela da fila oferece "Escolher imagem" (substitui a imagem e reabre só o cliente atual) ou "Seguir sem imagem".
 - Não validado em aparelho: o `jid`, o `FileProvider` com o WhatsApp real e o seletor de fotos dependem de teste manual.
 
+## Configurações (0.4.0)
+Ícone de engrenagem na barra da lista. Seções: **Segurança** (bloco "Bloqueio do app (PIN e biometria)" desabilitado, só a estrutura; o PIN e a biometria vêm na próxima versão), **Atualização** (mostra versionName e versionCode e o botão "Procurar atualização", que abre `https://celsoalmeidalf.github.io/zion-clientes/` no navegador por `ACTION_VIEW`; o app segue **sem permissão de internet**) e **Sobre** (privacidade, licença OFL da fonte Nunito Sans em diálogo, novidades da versão).
+Ponto de extensão do bloqueio: `domain/Seguranca.kt` (`EstadoBloqueio`, `BloqueioRepositorio`, `BloqueioGate`, `ServicoPin`), `application/Bloqueio.kt` (`BloqueioGatePadrao`, `ServicoPinNaoImplementado`), `infrastructure/seguranca/BloqueioPreferencias.kt` (SharedPreferences `zion-clientes-seguranca`, fora do Room e de qualquer exportação) e `MainActivity.onStart/onStop`. Marcador `PEDRO:` no código.
+
 ## Modelo de dados (pronto para a exportação futura)
 Cliente: `id` (UUID em texto, estável), `nome`, `celular` (só dígitos nacionais), `aniversario` (ISO `AAAA-MM-DD` ou `--MM-DD` sem ano), `criadoEm` e `atualizadoEm` (ISO-8601 UTC), `ultimaMensagem` (data ISO, opcional). Modelos de mensagem: `id`, `titulo`, `corpo`, `criadoEm`, `atualizadoEm`, `imagem` (caminho opcional). Banco Room na versão 3 (migração 1 para 2 preserva os clientes e semeia os 3 modelos iniciais; 2 para 3 só acrescenta a coluna `imagem`).
 
 ## Instalar o APK
-`app/build/outputs/apk/debug/app-debug.apk` (depois de compilar). O de release assinado é `app/build/outputs/apk/release/zion-clientes-0.3.0.apk`. Com o celular em modo desenvolvedor e depurar USB:
+`app/build/outputs/apk/debug/app-debug.apk` (depois de compilar). O de release assinado é `app/build/outputs/apk/release/zion-clientes-0.4.0.apk`. Com o celular em modo desenvolvedor e depurar USB:
 ```
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -59,12 +63,12 @@ Requer JDK 17+ (testado com 21) e Android SDK (platform 36). Crie `local.propert
 ```
 
 ## Arquitetura
-Hexagonal, em `com.systekna.zion.clientes`: `domain` (modelo, regras de telefone/aniversário/aniversariantes, variáveis e link wa.me, fila de envio, portas `ClienteRepository`, `ModeloRepository`, `FonteDeContatos`, `AbridorWhatsApp`, `ArquivosImagem` e `PreferenciaWhatsApp`), `application` (casos de uso), `infrastructure` (Room + adaptadores ContactsContract, WhatsApp por Intent e arquivos de imagem), `ui` (Compose, ViewModels, tema ZION a partir de `zion-agenda/design-tokens.md`).
+Hexagonal, em `com.systekna.zion.clientes`: `domain` (modelo, regras de telefone/aniversário/aniversariantes, variáveis e link wa.me, fila de envio, portas `ClienteRepository`, `ModeloRepository`, `FonteDeContatos`, `AbridorWhatsApp`, `ArquivosImagem`, `PreferenciaWhatsApp`, `BloqueioRepositorio`, `AbridorLink` e `LeitorVersao`), `application` (casos de uso), `infrastructure` (Room + adaptadores ContactsContract, WhatsApp por Intent e arquivos de imagem), `ui` (Compose, ViewModels, tema ZION a partir de `zion-agenda/design-tokens.md`).
 
 ## Limitações do MVP
 - **Exportação para o ZION Agenda (PWA) não existe ainda.** Está prevista para depois, em CSV, JSON ou Excel (.xlsx), no formato que o gestor escolher; o modelo acima já foi preparado para isso. Hoje os dados ficam apenas neste aparelho (sem backup).
 - Só o primeiro número do contato é importado (preferência pelo tipo celular). Contatos já importados não são atualizados na reimportação.
 - Aniversário vem apenas do evento "aniversário" do contato.
-- APK de release assinado, instalado por fora da loja (arquivo baixado do site ou do GitHub; o Android pede para liberar "instalar apps desconhecidos"); sem tela de configurações, sem tema escuro (o ZION é claro).
+- APK de release assinado, instalado por fora da loja (arquivo baixado do site ou do GitHub; o Android pede para liberar "instalar apps desconhecidos"); sem tema escuro (o ZION é claro).
 - Fonte: Nunito Sans variável (OFL, ver `OFL.txt`) embarcada em `res/font`; pesos 400 a 900 via variação de eixo (API 26+).
 - Testado por testes unitários e compilação; não foi validado em aparelho/emulador nesta entrega (o fluxo do WhatsApp e a fila precisam de teste manual em aparelho).

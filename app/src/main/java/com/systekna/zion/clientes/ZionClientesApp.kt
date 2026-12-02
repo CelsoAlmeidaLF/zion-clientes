@@ -2,6 +2,17 @@ package com.systekna.zion.clientes
 
 import android.app.Application
 import com.systekna.zion.clientes.application.AbrirMensagem
+import com.systekna.zion.clientes.application.BloqueioGatePadrao
+import com.systekna.zion.clientes.application.LerEstadoBloqueio
+import com.systekna.zion.clientes.application.ServicoPinNaoImplementado
+import com.systekna.zion.clientes.domain.AbridorLink
+import com.systekna.zion.clientes.domain.BloqueioGate
+import com.systekna.zion.clientes.domain.BloqueioRepositorio
+import com.systekna.zion.clientes.domain.LeitorVersao
+import com.systekna.zion.clientes.domain.ServicoPin
+import com.systekna.zion.clientes.infrastructure.seguranca.BloqueioPreferencias
+import com.systekna.zion.clientes.infrastructure.sistema.LeitorVersaoAndroid
+import com.systekna.zion.clientes.infrastructure.sistema.NavegadorAndroid
 import com.systekna.zion.clientes.application.ExcluirCliente
 import com.systekna.zion.clientes.application.ExcluirModelo
 import com.systekna.zion.clientes.application.LimparCompartilhar
@@ -49,5 +60,13 @@ class ZionClientesApp : Application() {
         val salvarCliente = SalvarCliente(repositorio)
         val excluirCliente = ExcluirCliente(repositorio)
         val importarContatos = ImportarContatos(fonteContatos, repositorio)
+
+        // Configurações (0.4.0). Bloqueio por PIN/biometria: estrutura pronta, implementação do Pedro na parte 2.
+        val bloqueioRepositorio: BloqueioRepositorio = BloqueioPreferencias(app)
+        val bloqueioGate: BloqueioGate = BloqueioGatePadrao(bloqueioRepositorio)
+        val servicoPin: ServicoPin = ServicoPinNaoImplementado()
+        val lerEstadoBloqueio = LerEstadoBloqueio(bloqueioRepositorio)
+        val navegador: AbridorLink = NavegadorAndroid(app)
+        val leitorVersao: LeitorVersao = LeitorVersaoAndroid(app)
     }
 }

@@ -1,6 +1,7 @@
 package com.systekna.zion.clientes.ui
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -29,6 +30,7 @@ import com.systekna.zion.clientes.ui.modelos.ModelosScreen
 import com.systekna.zion.clientes.ui.modelos.ModelosViewModel
 import com.systekna.zion.clientes.ui.importar.ImportarScreen
 import com.systekna.zion.clientes.ui.importar.ImportarViewModel
+import com.systekna.zion.clientes.ui.configuracoes.ConfiguracoesScreen
 import com.systekna.zion.clientes.ui.lista.ListaScreen
 import com.systekna.zion.clientes.ui.lista.ListaViewModel
 import com.systekna.zion.clientes.ui.theme.Brand
@@ -36,6 +38,19 @@ import com.systekna.zion.clientes.ui.theme.Surface1
 import com.systekna.zion.clientes.ui.theme.ZionTheme
 
 class MainActivity : ComponentActivity() {
+    private val container get() = (application as ZionClientesApp).container
+
+    // Portão do bloqueio por PIN/biometria (PEDRO, parte 2): hoje não bloqueia nada. Relógio monotônico de propósito.
+    override fun onStart() {
+        super.onStart()
+        container.bloqueioGate.aoIniciar(SystemClock.elapsedRealtime())
+    }
+
+    override fun onStop() {
+        container.bloqueioGate.aoParar(SystemClock.elapsedRealtime())
+        super.onStop()
+    }
+
     override fun onDestroy() {
         (application as ZionClientesApp).container.abridorWhatsApp.desvincular(this)
         super.onDestroy()
@@ -71,6 +86,7 @@ class MainActivity : ComponentActivity() {
                                 onImportar = { nav.navigate("importar") }, onModelos = { nav.navigate("modelos") },
                                 onAniversariantes = { nav.navigate("aniversariantes") },
                                 onFila = { nav.navigate("fila") { launchSingleTop = true } },
+                                onConfiguracoes = { nav.navigate("configuracoes") },
                             )
                         }
                         composable(
@@ -91,6 +107,12 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("fila") {
                             FilaScreen(envio, onSair = { nav.popBackStack("lista", inclusive = false) })
+                        }
+                        composable("configuracoes") {
+                            ConfiguracoesScreen(
+                                versao = c.leitorVersao.ler(), estadoBloqueio = c.lerEstadoBloqueio(), navegador = c.navegador,
+                                onVoltar = { nav.popBackStack() },
+                            )
                         }
                         composable("importar") {
                             val vm = viewModel<ImportarViewModel>(factory = viewModelFactory { initializer { ImportarViewModel(c.importarContatos) } })
