@@ -84,10 +84,13 @@ fun ImportarScreen(vm: ImportarViewModel, onVoltar: () -> Unit) {
             when (val e = estado) {
                 ImportarEstado.Explicacao -> Explicacao(pedir)
                 is ImportarEstado.Negada -> Negada(e.definitivo, pedir) {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
+                    // Sem tela de configurações de app (aparelhos restritos): não derruba, o texto já explica o caminho.
+                    try {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    } catch (_: android.content.ActivityNotFoundException) { }
                 }
                 ImportarEstado.Importando -> Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = Brand)
@@ -95,7 +98,11 @@ fun ImportarScreen(vm: ImportarViewModel, onVoltar: () -> Unit) {
                 }
                 is ImportarEstado.Concluido -> Resumo(e, onVoltar, pedir)
                 is ImportarEstado.Erro -> {
-                    Cartao { Text("Não foi possível importar", style = MaterialTheme.typography.titleLarge, color = DangerText); Text(e.mensagem, style = MaterialTheme.typography.bodyMedium, color = TextSecondary) }
+                    Cartao {
+                        Text("Não foi possível importar", style = MaterialTheme.typography.titleLarge, color = DangerText)
+                        Text(e.mensagem, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        if (e.tipo.isNotEmpty()) Text("Erro: ${e.tipo}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    }
                     BotaoAcao("Tentar novamente", pedir, Modifier.fillMaxWidth())
                 }
             }

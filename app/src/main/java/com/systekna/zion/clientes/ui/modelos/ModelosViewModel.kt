@@ -6,7 +6,9 @@ import com.systekna.zion.clientes.application.AlteracaoImagem
 import com.systekna.zion.clientes.application.ExcluirModelo
 import com.systekna.zion.clientes.application.PrepararImagem
 import com.systekna.zion.clientes.application.ListarModelos
+import com.systekna.zion.clientes.application.ReportarErro
 import com.systekna.zion.clientes.application.ResultadoSalvarModelo
+import com.systekna.zion.clientes.application.protegido
 import com.systekna.zion.clientes.application.SalvarModelo
 import com.systekna.zion.clientes.domain.ModeloMensagem
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +36,7 @@ class ModelosViewModel(
     private val salvar: SalvarModelo,
     private val excluir: ExcluirModelo,
     private val prepararImagem: PrepararImagem? = null,
+    private val reportar: ReportarErro? = null,
 ) : ViewModel() {
 
     /** null enquanto a primeira leitura não chegou. */
@@ -52,7 +55,8 @@ class ModelosViewModel(
     fun alterarCorpo(v: String) = _edicao.update { it?.copy(corpo = v, erroCorpo = null) }
 
     /** Copia a foto escolhida para o cache e a deixa como nova imagem (gravada reduzida só ao salvar). */
-    suspend fun copiarEscolhida(uri: String): String? = prepararImagem?.invoke(uri)
+    suspend fun copiarEscolhida(uri: String): String? =
+        reportar.protegido("Modelo com imagem", "Não foi possível usar a imagem.") { prepararImagem?.invoke(uri) }
 
     fun trocarImagem(caminho: String) = _edicao.update { it?.copy(imagem = caminho, alteracaoImagem = AlteracaoImagem.Nova(caminho), erroImagem = null) }
 
@@ -63,12 +67,17 @@ class ModelosViewModel(
     fun salvar() {
         val e = _edicao.value ?: return
         viewModelScope.launch {
-            when (val r = salvar(e.id, e.titulo, e.corpo, e.alteracaoImagem)) {
+            val r = reportar.protegido("Modelo com imagem", "Não foi possível salvar o modelo.") {
+                salvar(e.id, e.titulo, e.corpo, e.alteracaoImagem)
+            } ?: return@launch
+            when (r) {
                 is ResultadoSalvarModelo.Sucesso -> _edicao.value = null
                 is ResultadoSalvarModelo.Invalido -> _edicao.update { it?.copy(erroTitulo = r.erroTitulo, erroCorpo = r.erroCorpo, erroImagem = r.erroImagem) }
             }
         }
     }
 
-    fun excluir(m: ModeloMensagem) { viewModelScope.launch { excluir(m.id) } }
+    fun excluir(m: ModeloMensagem) {
+        viewModelScope.launch { reportar.protegido("Modelo com imagem", "Não foi possível excluir o modelo.") { excluir(m.id) } }
+    }
 }

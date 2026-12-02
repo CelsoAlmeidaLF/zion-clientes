@@ -26,6 +26,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.semantics.Role
 import com.systekna.zion.clientes.application.ExportarClientes
 import com.systekna.zion.clientes.application.ImportarBackupClientes
+import com.systekna.zion.clientes.application.ReportarErro
+import com.systekna.zion.clientes.application.protegido
 import com.systekna.zion.clientes.domain.ArquivoExportado
 import com.systekna.zion.clientes.domain.ArquivosExportacao
 import com.systekna.zion.clientes.domain.FormatoExportacao
@@ -71,14 +73,15 @@ import com.systekna.zion.clientes.ui.theme.TextSecondary
 
 /**
  * Tela Configurações, o lugar de TODO ajuste do app. Seções, nesta ordem: Segurança, Mensagens (modelos e WhatsApp
- * padrão), Contatos (importar contatos, exportar CSV/JSON/Excel e importar backup), Atualização e Sobre.
+ * padrão), Contatos (importar contatos, exportar CSV/JSON/Excel e importar backup), Diagnóstico (registro de erros),
+ * Atualização e Sobre.
  */
 @Composable
 fun ConfiguracoesScreen(
     versao: VersaoApp, bloqueio: BloqueioViewModel, activity: FragmentActivity, biometria: BiometriaAndroid,
     navegador: AbridorLink, envio: EnvioViewModel,
     exportarClientes: ExportarClientes, importarBackup: ImportarBackupClientes, arquivosExportacao: ArquivosExportacao,
-    onModelos: () -> Unit, onImportar: () -> Unit, onVoltar: () -> Unit,
+    reportar: ReportarErro, onModelos: () -> Unit, onImportar: () -> Unit, onDiagnostico: () -> Unit, onVoltar: () -> Unit,
 ) {
     val whatsApp by envio.whatsApp.collectAsStateWithLifecycle()
     // Relê os WhatsApp instalados sempre que a tela volta ao primeiro plano (a pessoa pode ter instalado um agora).
@@ -93,9 +96,17 @@ fun ConfiguracoesScreen(
     fun salvarEmUri(uri: android.net.Uri?) {
         val pendente = arquivoPendente
         arquivoPendente = null
-        if (uri == null || pendente == null) return
+        if (uri == null) return
+        if (pendente == null) {
+            // O arquivo gerado se perdeu (o app foi trancado ou recriado com o seletor aberto): nada foi gravado.
+            avisoContatos = "A exportação foi interrompida. Exporte de novo." to true
+            return
+        }
         escopo.launch {
-            val ok = arquivosExportacao.gravar(uri.toString(), pendente.bytes)
+            // Qualquer falha de E/S (sem espaço, permissão do destino, provedor de arquivos) vira "Algo deu errado".
+            val ok = reportar.protegido("Exportar clientes", "Não foi possível salvar o arquivo.", aoFalhar = {
+                avisoContatos = "Não foi possível gravar o arquivo escolhido." to true
+            }) { arquivosExportacao.gravar(uri.toString(), pendente.bytes) } ?: return@launch
             avisoContatos = if (ok) {
                 val n = pendente.totalClientes
                 "$n ${if (n == 1) "cliente exportado" else "clientes exportados"} em ${pendente.nomeSugerido}." to false
@@ -112,16 +123,20 @@ fun ConfiguracoesScreen(
     val abrirBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         escopo.launch {
-            val texto = arquivosExportacao.lerTexto(uri.toString())
-            if (texto == null) {
-                avisoContatos = "Não foi possível ler o arquivo (verifique se é JSON ou CSV até 10 MB)." to true
-                return@launch
-            }
-            val r = importarBackup(texto)
-            avisoContatos = if (r.importados == 0 && r.jaExistiam == 0 && r.ignorados == 0) {
-                "Nenhum cliente encontrado no arquivo escolhido." to true
-            } else {
-                "Backup importado: ${r.importados} novos, ${r.jaExistiam} já existiam, ${r.ignorados} ignorados." to false
+            reportar.protegido("Backup local", "Não foi possível importar o backup.", aoFalhar = {
+                avisoContatos = "Não foi possível importar o backup." to true
+            }) {
+                val texto = arquivosExportacao.lerTexto(uri.toString())
+                if (texto == null) {
+                    avisoContatos = "Não foi possível ler o arquivo (verifique se é JSON ou CSV até 10 MB)." to true
+                    return@protegido
+                }
+                val r = importarBackup(texto)
+                avisoContatos = if (r.importados == 0 && r.jaExistiam == 0 && r.ignorados == 0) {
+                    "Nenhum cliente encontrado no arquivo escolhido." to true
+                } else {
+                    "Backup importado: ${r.importados} novos, ${r.jaExistiam} já existiam, ${r.ignorados} ignorados." to false
+                }
             }
         }
     }
@@ -129,16 +144,22 @@ fun ConfiguracoesScreen(
     fun iniciarExportacao(formato: FormatoExportacao) {
         dialogoExportar = false
         escopo.launch {
-            val gerado = exportarClientes(formato)
-            if (gerado.totalClientes == 0) {
-                avisoContatos = "Ainda não há clientes cadastrados para exportar." to true
-                return@launch
-            }
-            arquivoPendente = gerado
-            when (formato) {
-                FormatoExportacao.XLSX -> salvarXlsx.launch(gerado.nomeSugerido)
-                FormatoExportacao.CSV -> salvarCsv.launch(gerado.nomeSugerido)
-                FormatoExportacao.JSON -> salvarJson.launch(gerado.nomeSugerido)
+            // Gerar o arquivo (banco + planilha) e abrir o seletor de destino: qualquer exceção aqui fechava o app.
+            reportar.protegido("Exportar clientes (${formato.extensao})", "Não foi possível exportar os clientes.", aoFalhar = {
+                arquivoPendente = null
+                avisoContatos = "Não foi possível exportar os clientes." to true
+            }) {
+                val gerado = exportarClientes(formato)
+                if (gerado.totalClientes == 0) {
+                    avisoContatos = "Ainda não há clientes cadastrados para exportar." to true
+                    return@protegido
+                }
+                arquivoPendente = gerado
+                when (formato) {
+                    FormatoExportacao.XLSX -> salvarXlsx.launch(gerado.nomeSugerido)
+                    FormatoExportacao.CSV -> salvarCsv.launch(gerado.nomeSugerido)
+                    FormatoExportacao.JSON -> salvarJson.launch(gerado.nomeSugerido)
+                }
             }
         }
     }
@@ -171,6 +192,10 @@ fun ConfiguracoesScreen(
                 avisoContatos?.let { (msg, erro) ->
                     Text(msg, style = MaterialTheme.typography.bodySmall, color = if (erro) DangerText else TextPrimary)
                 }
+            }
+
+            Secao("Diagnóstico", R.drawable.ic_bug) {
+                LinhaConfig(R.drawable.ic_bug, "Registro de erros", "Erros do app, para copiar ou enviar ao suporte", onDiagnostico)
             }
 
             Secao("Atualização", R.drawable.ic_download) {

@@ -3,6 +3,9 @@ package com.systekna.zion.clientes.ui.form
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.systekna.zion.clientes.application.ExcluirCliente
+import com.systekna.zion.clientes.application.ReportarErro
+import com.systekna.zion.clientes.application.protegido
+import com.systekna.zion.clientes.application.protegidoSimples
 import com.systekna.zion.clientes.application.ResultadoSalvar
 import com.systekna.zion.clientes.application.SalvarCliente
 import com.systekna.zion.clientes.domain.AgendaDoCelular
@@ -43,6 +46,7 @@ class FormViewModel(
     private val salvar: SalvarCliente,
     private val excluir: ExcluirCliente,
     private val agenda: AgendaDoCelular? = null,
+    private val reportar: ReportarErro? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(FormState(id = idInicial, carregando = idInicial != null))
@@ -50,7 +54,8 @@ class FormViewModel(
 
     init {
         if (idInicial != null) viewModelScope.launch {
-            val c = repositorio.buscarPorId(idInicial)
+            // Falha ao ler o banco também cai em "não encontrado" (o erro fica no registro e o diálogo avisa).
+            val c = reportar.protegido("Ficha do cliente", "Não foi possível abrir o cliente.") { repositorio.buscarPorId(idInicial) }
             _state.update {
                 if (c == null) it.copy(carregando = false, naoEncontrado = true)
                 else it.copy(carregando = false, nome = c.nome, celular = c.celular, aniversario = c.aniversario)
@@ -69,10 +74,13 @@ class FormViewModel(
         if (s.salvando) return
         _state.update { it.copy(salvando = true) }
         viewModelScope.launch {
-            when (val r = salvar(s.id, s.nome, s.celular, s.aniversario)) {
+            val r = reportar.protegido("Salvar cliente", "Não foi possível salvar o cliente.", aoFalhar = {
+                _state.update { it.copy(salvando = false) }
+            }) { salvar(s.id, s.nome, s.celular, s.aniversario) } ?: return@launch
+            when (r) {
                 is ResultadoSalvar.Sucesso -> {
                     // Cliente novo com a opção marcada: abre o app de Contatos (quem grava é ele, depois da confirmação).
-                    val aviso = if (s.id == null && s.salvarNosContatos) agenda?.abrirCadastro(r.cliente)?.aviso() else null
+                    val aviso = if (s.id == null && s.salvarNosContatos) abrirContatos(r.cliente) else null
                     // Se o Contatos não abriu, a tela fica para avisar (o cliente JÁ está salvo) e fecha ao dispensar.
                     _state.update { if (aviso == null) it.copy(salvando = false, concluido = true) else it.copy(salvando = false, avisoContatos = aviso, salvoComAviso = true) }
                 }
@@ -84,9 +92,23 @@ class FormViewModel(
     fun excluir() {
         val id = _state.value.id ?: return
         viewModelScope.launch {
-            excluir(id)
-            _state.update { it.copy(concluido = true) }
+            reportar.protegido("Excluir cliente", "Não foi possível excluir o cliente.") {
+                excluir(id)
+                _state.update { it.copy(concluido = true) }
+            }
         }
+    }
+
+    /**
+     * Abre o app de Contatos. Qualquer exceção (a lib do sistema, o Intent, um extra inesperado) vira o diálogo
+     * "Algo deu errado" e um aviso curto; nunca derruba o app. null = abriu.
+     */
+    private fun abrirContatos(cliente: Cliente): String? {
+        var falhou = false
+        val r = reportar.protegidoSimples("Salvar nos contatos do celular", "Não foi possível abrir o app de Contatos.", aoFalhar = { falhou = true }) {
+            agenda?.abrirCadastro(cliente)?.aviso()
+        }
+        return if (falhou) "Não foi possível abrir o app de Contatos. Tente de novo." else r
     }
 
     fun alterarSalvarNosContatos(v: Boolean) = _state.update { it.copy(salvarNosContatos = v) }
@@ -99,7 +121,7 @@ class FormViewModel(
         val s = _state.value
         val aviso = when {
             s.nome.isBlank() || !Telefone.valido(s.celular) -> "Preencha o nome e um celular válido antes de salvar nos contatos."
-            else -> agenda?.abrirCadastro(Cliente.novo(s.nome.trim(), Telefone.normalizar(s.celular), s.aniversario))?.aviso()
+            else -> abrirContatos(Cliente.novo(s.nome.trim(), Telefone.normalizar(s.celular), s.aniversario))
         }
         if (aviso != null) _state.update { it.copy(avisoContatos = aviso) }
     }

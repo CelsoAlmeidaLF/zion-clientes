@@ -5,6 +5,9 @@ import com.systekna.zion.clientes.domain.FiltroPrivacidade
 import com.systekna.zion.clientes.domain.Pilha
 import com.systekna.zion.clientes.domain.RegistroErro
 import com.systekna.zion.clientes.domain.RegistroErros
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -44,11 +47,22 @@ class ReportarErro(
     private var ultimaChave: String? = null
     private var ultimoEm: Long = 0
 
-    /** Erro tratado: o app continua aberto. [frase] explica em português simples o que não deu certo. */
-    fun tratado(origem: String, frase: String, erro: Throwable): ErroVisivel {
+    private val _visivel = MutableStateFlow<ErroVisivel?>(null)
+
+    /** O erro que o diálogo "Algo deu errado" deve mostrar agora (null = nenhum). A tela só o exibe com o app destrancado. */
+    val visivel: StateFlow<ErroVisivel?> = _visivel.asStateFlow()
+
+    /** Fecha o diálogo "Algo deu errado" (o registro continua guardado). */
+    fun dispensar() { _visivel.value = null }
+
+    /**
+     * Erro tratado: o app continua aberto. [frase] explica em português simples o que não deu certo.
+     * Com [mostrar] o diálogo "Algo deu errado" é aberto; sem ele, só vai para o registro (a tela já explica por conta própria).
+     */
+    fun tratado(origem: String, frase: String, erro: Throwable, mostrar: Boolean = true): ErroVisivel {
         val r = montar(origem, erro, tratado = true)
         gravar(r, erro)
-        return ErroVisivel(frase, r.tipo, r.mensagem, r.texto())
+        return ErroVisivel(frase, r.tipo, r.mensagem, r.texto()).also { if (mostrar) _visivel.value = it }
     }
 
     /** Queda: chamada pelo UncaughtExceptionHandler, na thread que morreu. */
@@ -59,7 +73,7 @@ class ReportarErro(
     private fun montar(origem: String, erro: Throwable, tratado: Boolean) = try {
         RegistroErro(
             quando = relogio().toString(), versao = versao, codigo = codigo, origem = origem,
-            tipo = erro.javaClass.name, mensagem = FiltroPrivacidade.mensagem(erro.message),
+            tipo = erro.javaClass.name, mensagem = FiltroPrivacidade.mensagem(erro.message, erro.javaClass.name),
             stack = Pilha.texto(erro), tratado = tratado,
         )
     } catch (e: Throwable) {
@@ -81,14 +95,29 @@ class ReportarErro(
 
 /**
  * Executa [bloco] e devolve o resultado; em falha registra e entrega o [ErroVisivel] a [aoFalhar] (devolve null).
- * CancellationException passa adiante (cancelar uma coroutine não é erro).
+ * CancellationException passa adiante (cancelar uma coroutine não é erro). Pega também Error (falta de memória,
+ * classe removida pelo R8): é melhor mostrar o diálogo do que fechar o app no meio de um fluxo.
  */
-suspend fun <T> ReportarErro?.protegido(origem: String, frase: String, aoFalhar: (ErroVisivel) -> Unit, bloco: suspend () -> T): T? =
+suspend fun <T> ReportarErro?.protegido(origem: String, frase: String, aoFalhar: (ErroVisivel) -> Unit = {}, bloco: suspend () -> T): T? =
     try {
         bloco()
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
-        aoFalhar(this?.tratado(origem, frase, e) ?: ErroVisivel(frase, e.javaClass.name, FiltroPrivacidade.mensagem(e.message), Pilha.texto(e)))
+    } catch (e: Throwable) {
+        aoFalhar(visivelDe(origem, frase, e))
         null
     }
+
+/** Versão sem suspensão de [protegido], para toques que fazem o trabalho na hora (abrir app, copiar). */
+fun <T> ReportarErro?.protegidoSimples(origem: String, frase: String, aoFalhar: (ErroVisivel) -> Unit = {}, bloco: () -> T): T? =
+    try {
+        bloco()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        aoFalhar(visivelDe(origem, frase, e))
+        null
+    }
+
+private fun ReportarErro?.visivelDe(origem: String, frase: String, e: Throwable): ErroVisivel =
+    this?.tratado(origem, frase, e) ?: ErroVisivel(frase, e.javaClass.name, FiltroPrivacidade.mensagem(e.message, e.javaClass.name), Pilha.texto(e))

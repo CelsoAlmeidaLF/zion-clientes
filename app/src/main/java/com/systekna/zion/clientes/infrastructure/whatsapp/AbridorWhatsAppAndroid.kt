@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.systekna.zion.clientes.application.ReportarErro
 import com.systekna.zion.clientes.domain.AbridorWhatsApp
 import com.systekna.zion.clientes.domain.AppWhatsApp
 import com.systekna.zion.clientes.domain.PedidoImagem
@@ -22,7 +23,7 @@ import java.lang.ref.WeakReference
  * preenchido. Usa a Activity visível quando há (o Voltar retorna ao app, essencial na fila); sem ela,
  * cai no contexto da aplicação com NEW_TASK. Visibilidade de pacotes (API 30+) vem do <queries> do manifest.
  */
-class AbridorWhatsAppAndroid(private val app: Application) : AbridorWhatsApp {
+class AbridorWhatsAppAndroid(private val app: Application, private val reportar: ReportarErro? = null) : AbridorWhatsApp {
 
     @Volatile private var atividade: WeakReference<Activity>? = null
 
@@ -60,6 +61,7 @@ class AbridorWhatsAppAndroid(private val app: Application) : AbridorWhatsApp {
             ResultadoAbertura.SEM_WHATSAPP
         } catch (e: RuntimeException) {
             // IllegalArgumentException (arquivo fora do FileProvider), SecurityException etc.: nunca derruba o app.
+            reportar?.tratado("Enviar pelo WhatsApp (com imagem)", "Não foi possível abrir o WhatsApp.", e, mostrar = false)
             ResultadoAbertura.FALHA
         }
     }
@@ -79,6 +81,7 @@ class AbridorWhatsAppAndroid(private val app: Application) : AbridorWhatsApp {
             ResultadoAbertura.SEM_WHATSAPP
         } catch (e: RuntimeException) {
             // SecurityException, TransactionTooLargeException (texto enorme) etc.: nunca derruba o app.
+            reportar?.tratado("Enviar pelo WhatsApp", "Não foi possível abrir o WhatsApp.", e, mostrar = false)
             ResultadoAbertura.FALHA
         }
     }

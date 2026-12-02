@@ -39,6 +39,7 @@ data class RegistroBackupCliente(
  * Zero permissões de armazenamento; só aceita URIs content:// do seletor do sistema.
  */
 interface ArquivosExportacao {
+    /** false se o sistema não abriu o destino; falha de E/S sobe como exceção (o chamador registra o erro). */
     suspend fun gravar(uri: String, bytes: ByteArray): Boolean
     /** Devolve null se não existir, não for content:// ou exceder [maxBytes] (proteção anti-DoS/OOM). */
     suspend fun lerTexto(uri: String, maxBytes: Int = MAX_BYTES_BACKUP): String?

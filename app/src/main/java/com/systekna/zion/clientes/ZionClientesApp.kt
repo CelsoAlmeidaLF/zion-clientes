@@ -2,6 +2,7 @@ package com.systekna.zion.clientes
 
 import android.app.Application
 import android.os.Build
+import com.systekna.zion.clientes.application.ConsultarDiagnostico
 import com.systekna.zion.clientes.application.FluxoAtual
 import com.systekna.zion.clientes.application.ReportarErro
 import com.systekna.zion.clientes.domain.RegistroErros
@@ -25,6 +26,7 @@ import com.systekna.zion.clientes.domain.LeitorVersao
 import com.systekna.zion.clientes.domain.ServicoPin
 import com.systekna.zion.clientes.infrastructure.seguranca.BloqueioPreferencias
 import com.systekna.zion.clientes.infrastructure.sistema.LeitorVersaoAndroid
+import com.systekna.zion.clientes.infrastructure.sistema.AparelhoAndroid
 import com.systekna.zion.clientes.infrastructure.sistema.NavegadorAndroid
 import com.systekna.zion.clientes.application.ExcluirCliente
 import com.systekna.zion.clientes.application.ExcluirClientes
@@ -72,8 +74,8 @@ class ZionClientesApp : Application() {
         private val banco = AppDatabase.criar(app)
         val repositorio: ClienteRepository = RoomClienteRepository(banco.clienteDao())
         val modelos: ModeloRepository = RoomModeloRepository(banco.modeloDao())
-        val abridorWhatsApp = AbridorWhatsAppAndroid(app)
-        val arquivos: ArquivosImagem = ArquivosImagemAndroid(app)
+        val abridorWhatsApp = AbridorWhatsAppAndroid(app, reportarErro)
+        val arquivos: ArquivosImagem = ArquivosImagemAndroid(app, reportarErro)
         val listarModelos = ListarModelos(modelos)
         val salvarModelo = SalvarModelo(modelos, arquivos)
         val excluirModelo = ExcluirModelo(modelos, arquivos)
@@ -90,7 +92,7 @@ class ZionClientesApp : Application() {
         val importarBackup = ImportarBackupClientes(repositorio)
         val arquivosExportacao: ArquivosExportacao = ArquivosExportacaoAndroid(app)
         /** Cadastro no app de Contatos (sem WRITE_CONTACTS: quem grava é o Contatos). */
-        val agenda = AgendaDoCelularAndroid(app)
+        val agenda = AgendaDoCelularAndroid(app, reportarErro)
 
         // Configurações (0.4.0). Bloqueio por PIN e biometria: tudo fora do Room e de qualquer exportação.
         val bloqueioRepositorio: BloqueioRepositorio = BloqueioPreferencias(app)
@@ -103,5 +105,8 @@ class ZionClientesApp : Application() {
         val lerEstadoBloqueio = LerEstadoBloqueio(bloqueioRepositorio)
         val navegador: AbridorLink = NavegadorAndroid(app)
         val leitorVersao: LeitorVersao = LeitorVersaoAndroid(app)
+
+        // Configurações > Diagnóstico (0.5.1): registro de erros do próprio app, só no aparelho.
+        val consultarDiagnostico = ConsultarDiagnostico(registroErros, leitorVersao, AparelhoAndroid(), bloqueioRepositorio)
     }
 }

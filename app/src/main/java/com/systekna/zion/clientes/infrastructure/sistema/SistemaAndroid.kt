@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.systekna.zion.clientes.domain.AbridorLink
+import com.systekna.zion.clientes.domain.LeitorAparelho
 import com.systekna.zion.clientes.domain.LeitorVersao
 import com.systekna.zion.clientes.domain.VersaoApp
 
@@ -31,4 +32,15 @@ class LeitorVersaoAndroid(private val context: Context) : LeitorVersao {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         return VersaoApp(info.versionName ?: "?", info.longVersionCode)
     }
+}
+
+/** Modelo do aparelho e versão do Android, para o cabeçalho do diagnóstico. Não identifica a pessoa. */
+class AparelhoAndroid : LeitorAparelho {
+    override fun modelo(): String {
+        val fabricante = android.os.Build.MANUFACTURER.orEmpty().trim()
+        val modelo = android.os.Build.MODEL.orEmpty().trim()
+        return if (modelo.startsWith(fabricante, ignoreCase = true)) modelo else "$fabricante $modelo".trim()
+    }
+
+    override fun api(): Int = android.os.Build.VERSION.SDK_INT
 }

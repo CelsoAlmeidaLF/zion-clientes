@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.systekna.zion.clientes.application.ExcluirCliente
 import com.systekna.zion.clientes.application.ExcluirClientes
 import com.systekna.zion.clientes.application.ListarClientes
+import com.systekna.zion.clientes.application.ReportarErro
+import com.systekna.zion.clientes.application.protegido
 import com.systekna.zion.clientes.domain.Aniversariantes
 import com.systekna.zion.clientes.domain.Cliente
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +25,7 @@ class ListaViewModel(
     private val listar: ListarClientes,
     private val excluir: ExcluirCliente,
     private val excluirVarios: ExcluirClientes? = null,
+    private val reportar: ReportarErro? = null,
 ) : ViewModel() {
     private val _busca = MutableStateFlow("")
     val busca: StateFlow<String> = _busca
@@ -71,7 +74,7 @@ class ListaViewModel(
     }
 
     fun excluir(cliente: Cliente) {
-        viewModelScope.launch { excluir(cliente.id) }
+        viewModelScope.launch { reportar.protegido("Excluir cliente", "Não foi possível excluir o cliente.") { excluir(cliente.id) } }
         _selecionados.update { it - cliente.id }
     }
 
@@ -95,14 +98,10 @@ class ListaViewModel(
         val caso = excluirVarios ?: return
         if (ids.isEmpty()) return
         viewModelScope.launch {
-            val n = try {
-                caso(ids)
-            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _erroExclusao.value = "Não foi possível excluir. Nenhum cliente foi removido."
-                return@launch
-            }
+            // Falha: o registro guarda o motivo e o diálogo "Algo deu errado" abre; a seleção continua e nada foi removido.
+            val n = reportar.protegido("Excluir clientes em lote", "Não foi possível excluir. Nenhum cliente foi removido.",
+                aoFalhar = { _erroExclusao.value = "Não foi possível excluir. Nenhum cliente foi removido." },
+            ) { caso(ids) } ?: return@launch
             _excluidos.value = n
             sairSelecao()
         }

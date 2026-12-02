@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.systekna.zion.clientes.application.AbrirMensagem
 import com.systekna.zion.clientes.application.ListarModelos
 import com.systekna.zion.clientes.application.PrepararImagem
+import com.systekna.zion.clientes.application.ReportarErro
+import com.systekna.zion.clientes.application.protegido
 import com.systekna.zion.clientes.domain.AppWhatsApp
 import com.systekna.zion.clientes.domain.Cliente
 import com.systekna.zion.clientes.domain.ClienteRepository
@@ -53,6 +55,7 @@ class EnvioViewModel(
     private val clientes: ClienteRepository,
     private val abrirMensagem: AbrirMensagem,
     private val prepararImagem: PrepararImagem? = null,
+    private val reportar: ReportarErro? = null,
 ) : ViewModel() {
 
     val modelos: StateFlow<List<ModeloMensagem>> =
@@ -91,12 +94,13 @@ class EnvioViewModel(
     fun dispensarAviso() { _aviso.value = null }
 
     /** Copia a imagem escolhida no seletor de fotos (URI) para o cache do app; devolve o caminho ou null. */
-    suspend fun copiarEscolhida(uri: String): String? = prepararImagem?.invoke(uri)
+    suspend fun copiarEscolhida(uri: String): String? =
+        reportar.protegido(ORIGEM_IMAGEM, "Não foi possível usar a imagem.") { prepararImagem?.invoke(uri) }
 
     /** Abre o WhatsApp de um cliente com o texto final (já editado) e, opcionalmente, uma imagem. */
     fun abrirIndividual(cliente: Cliente, texto: String, imagem: String? = null) {
         viewModelScope.launch {
-            val r = abrirMensagem.comTexto(cliente, texto, imagem)
+            val r = reportar.protegido(origem(imagem), FRASE) { abrirMensagem.comTexto(cliente, texto, imagem) } ?: return@launch
             if (r == ResultadoAbertura.ESCOLHER_WHATSAPP) aoEscolher = { abrirIndividual(cliente, texto, imagem) }
             avisar(r)
         }
@@ -108,19 +112,21 @@ class EnvioViewModel(
      */
     fun iniciarFila(ids: List<String>, corpo: String, imagem: String? = null, aoIniciar: () -> Unit) {
         viewModelScope.launch {
-            val caminho = if (imagem.isNullOrBlank()) null else abrirMensagem.prepararImagem(imagem)
-            if (!imagem.isNullOrBlank() && caminho == null) { avisar(ResultadoAbertura.IMAGEM_INDISPONIVEL); return@launch }
-            val fila = FilaEnvio.criar(ids, corpo, caminho) ?: return@launch
-            val r = abrirAtual(fila, persistirFalha = false)
-            if (r == ResultadoAbertura.ABERTO) aoIniciar()
-            else if (r == ResultadoAbertura.ESCOLHER_WHATSAPP) aoEscolher = { iniciarFila(ids, corpo, caminho, aoIniciar) }
+            reportar.protegido(ORIGEM_FILA, FRASE) {
+                val caminho = if (imagem.isNullOrBlank()) null else abrirMensagem.prepararImagem(imagem)
+                if (!imagem.isNullOrBlank() && caminho == null) { avisar(ResultadoAbertura.IMAGEM_INDISPONIVEL); return@protegido }
+                val fila = FilaEnvio.criar(ids, corpo, caminho) ?: return@protegido
+                val r = abrirAtual(fila, persistirFalha = false)
+                if (r == ResultadoAbertura.ABERTO) aoIniciar()
+                else if (r == ResultadoAbertura.ESCOLHER_WHATSAPP) aoEscolher = { iniciarFila(ids, corpo, caminho, aoIniciar) }
+            }
         }
     }
 
     /** Reabre o WhatsApp do cliente atual (quando a abertura anterior falhou ou ainda não houve). */
     fun abrirAtual() {
         val f = _fila.value ?: return
-        viewModelScope.launch { abrirAtual(f) }
+        viewModelScope.launch { reportar.protegido(ORIGEM_FILA, FRASE) { abrirAtual(f) } }
     }
 
     /** A cópia em cache da imagem sumiu: a fila passa a usar [caminho] (já copiado) e reabre só o cliente atual. */
@@ -129,7 +135,7 @@ class EnvioViewModel(
         if (f.encerrada) return
         val nova = f.copy(imagem = caminho)
         gravar(nova)
-        viewModelScope.launch { abrirAtual(nova) }
+        viewModelScope.launch { reportar.protegido(ORIGEM_FILA, FRASE) { abrirAtual(nova) } }
     }
 
     /** Segue a fila sem imagem (os próximos vão pelo wa.me) e reabre só o cliente atual. */
@@ -138,7 +144,7 @@ class EnvioViewModel(
         if (f.encerrada) return
         val nova = f.copy(imagem = null)
         gravar(nova)
-        viewModelScope.launch { abrirAtual(nova) }
+        viewModelScope.launch { reportar.protegido(ORIGEM_FILA, FRASE) { abrirAtual(nova) } }
     }
 
     /** Usuário escolheu o WhatsApp: salva a preferência e refaz a abertura que estava pendente. */
@@ -166,13 +172,13 @@ class EnvioViewModel(
     /** Próximo: abre o WhatsApp do seguinte. */
     fun proximo() {
         val f = _fila.value ?: return
-        viewModelScope.launch { seguir(f.avancar()) }
+        viewModelScope.launch { reportar.protegido(ORIGEM_FILA, FRASE) { seguir(f.avancar()) } }
     }
 
     /** Pular: descarta o próximo e abre o seguinte a ele. */
     fun pular() {
         val f = _fila.value ?: return
-        viewModelScope.launch { seguir(f.pular()) }
+        viewModelScope.launch { reportar.protegido(ORIGEM_FILA, FRASE) { seguir(f.pular()) } }
     }
 
     fun parar() { _fila.value?.let { gravar(it.parar()) } }
@@ -246,7 +252,13 @@ class EnvioViewModel(
         return FilaEnvio(ids, corpo, indice = e[0], aberto = e[1] == 1, abertos = e[2], pulados = e[3], parada = e[4] == 1, imagem = estado.get<String>(K_IMAGEM))
     }
 
+    private fun origem(imagem: String?) = if (imagem.isNullOrBlank()) ORIGEM_TEXTO else ORIGEM_IMAGEM
+
     private companion object {
+        const val FRASE = "Não foi possível abrir o WhatsApp."
+        const val ORIGEM_TEXTO = "Enviar pelo WhatsApp"
+        const val ORIGEM_IMAGEM = "Enviar pelo WhatsApp com imagem"
+        const val ORIGEM_FILA = "Fila de envio do WhatsApp"
         const val K_IDS = "fila_ids"
         const val K_CORPO = "fila_corpo"
         const val K_ESTADO = "fila_estado"

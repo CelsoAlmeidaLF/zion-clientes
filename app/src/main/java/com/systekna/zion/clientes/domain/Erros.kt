@@ -22,6 +22,11 @@ data class RegistroErro(
 ) {
     val situacao: String get() = if (tratado) "Tratado" else "Fechou o app"
 
+    /** "02/12/2026 14:35:07" no fuso do aparelho; se o instante estiver ilegível, devolve o texto cru. */
+    fun quandoLocal(zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): String = try {
+        java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss").format(java.time.Instant.parse(quando).atZone(zona))
+    } catch (_: Exception) { quando }
+
     fun texto(): String = buildString {
         appendLine("Quando: $quando")
         appendLine("Versão: $versao (código $codigo)")
@@ -58,6 +63,19 @@ interface RegistroErros {
     fun marcarQuedaVista()
 }
 
+/** Porta de saída: o que o aparelho informa sobre si (modelo e versão do Android). */
+interface LeitorAparelho {
+    fun modelo(): String
+    fun api(): Int
+}
+
+/** O que o cabeçalho do diagnóstico mostra: versão do app, aparelho e estado do bloqueio. Nada pessoal. */
+data class SituacaoAparelho(
+    val versao: String, val codigo: Long, val aparelho: String, val api: Int, val pinLigado: Boolean, val biometriaLigada: Boolean,
+) {
+    fun cabecalho(): String = TextoDiagnostico.cabecalho(versao, codigo, aparelho, api, pinLigado, biometriaLigada)
+}
+
 /** Remove de uma mensagem de exceção o que possa ser dado pessoal. Tudo é feito para errar pelo lado de mascarar. */
 object FiltroPrivacidade {
     const val MAX_MENSAGEM = 200
@@ -65,19 +83,26 @@ object FiltroPrivacidade {
     private val conteudoValores = Regex("ContentValues", RegexOption.IGNORE_CASE)
     private val email = Regex("""[^\s@'"]+@[^\s@'"]+""")
     private val aspas = Regex("""'[^']*'|"[^"]*"""")
-    // Campo nomeado seguido do valor: nome=Joao, celular: 11..., texto=Oi
+    // Campo nomeado seguido do valor (que pode ter espaços): nome=Joao Silva, celular: 11..., texto=Oi tudo bem
     private val campo = Regex(
-        """\b(nome|name|display_name|celular|telefone|phone|number|numero|aniversario|birthday|start_date|corpo|texto|text|body|mensagem|pin)\s*[=:]\s*\S+""",
+        """\b(nome|name|display_name|celular|telefone|phone|number|numero|aniversario|birthday|start_date|corpo|texto|text|body|mensagem|pin)\s*[=:]\s*[^,;)\]}]+""",
         RegexOption.IGNORE_CASE,
     )
     // Sequência com dígitos e separadores comuns de telefone/data; só mascara se tiver 8 ou mais dígitos.
     private val numeros = Regex("""\+?\d[\d ().\-/]*\d|\d""")
+    // SQLiteConstraintException & cia: o SQLite pode listar valores ("... values ..."); fica só o início da frase.
+    private val valoresSql = Regex("""\s*\bvalues?\b.*$""", RegexOption.IGNORE_CASE)
 
-    fun mensagem(bruta: String?): String {
+    /** [tipo] = nome completo da classe da exceção (exceções do SQLite têm a mensagem reduzida ao motivo). */
+    fun mensagem(bruta: String?, tipo: String = ""): String {
         val s = bruta?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
         if (s.isEmpty()) return ""
         if (conteudoValores.containsMatchIn(s)) return "[conteúdo omitido]"
         var r = s
+        if (tipo.contains("SQLite", ignoreCase = true)) {
+            // "UNIQUE constraint failed: clientes.chave_celular (code 2067 ...)" -> o motivo, sem o que vem depois.
+            r = valoresSql.replace(r.substringBefore(" (code"), "")
+        }
         r = aspas.replace(r, "'…'")
         r = email.replace(r, "[email]")
         r = campo.replace(r) { "${it.groupValues[1]}=[omitido]" }
@@ -110,7 +135,8 @@ object Pilha {
 
 /** Texto único (para copiar/compartilhar) com o cabeçalho do aparelho e os registros, até [limite] caracteres. */
 object TextoDiagnostico {
-    const val LIMITE = 150_000
+    /** Cabe com folga no limite de ~1 MB das transações do Android (área de transferência e compartilhar). */
+    const val LIMITE = 100_000
 
     fun cabecalho(versao: String, codigo: Long, aparelho: String, api: Int, pinLigado: Boolean, biometriaLigada: Boolean): String =
         "ZION Clientes $versao (código $codigo)\nAparelho: $aparelho, Android API $api\n" +

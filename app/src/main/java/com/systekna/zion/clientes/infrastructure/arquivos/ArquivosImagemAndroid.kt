@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import com.systekna.zion.clientes.application.ReportarErro
 import com.systekna.zion.clientes.domain.ArquivoCache
 import com.systekna.zion.clientes.domain.ArquivosImagem
 import com.systekna.zion.clientes.domain.OrientacaoExif
@@ -25,7 +26,12 @@ import java.util.UUID
  *  - filesDir/modelos/<id>.jpg: imagem fixa de cada modelo (reduzida; nunca é limpa automaticamente).
  * Só aceita como origem a URI do seletor (content://) ou arquivos dessas duas pastas.
  */
-class ArquivosImagemAndroid(private val app: Application) : ArquivosImagem {
+class ArquivosImagemAndroid(private val app: Application, private val reportar: ReportarErro? = null) : ArquivosImagem {
+
+    /** Falha de imagem vira null para a tela (que avisa em uma frase); o motivo real vai para o registro de erros. */
+    private fun registrar(e: Throwable) {
+        reportar?.tratado("Imagem da mensagem", "Não foi possível usar a imagem.", e, mostrar = false)
+    }
 
     private val pastaCompartilhar: File get() = File(app.cacheDir, PASTA_COMPARTILHAR).apply { mkdirs() }
     private val pastaModelos: File get() = File(app.filesDir, PASTA_MODELOS).apply { mkdirs() }
@@ -38,6 +44,7 @@ class ArquivosImagemAndroid(private val app: Application) : ArquivosImagem {
         if (ref.startsWith("content://")) app.contentResolver.openInputStream(Uri.parse(ref))
         else File(ref).takeIf { it.isFile && (dentroDe(pastaCompartilhar, it) || dentroDe(pastaModelos, it)) }?.inputStream()
     } catch (e: Exception) {
+        registrar(e)
         null
     }
 
@@ -56,7 +63,7 @@ class ArquivosImagemAndroid(private val app: Application) : ArquivosImagem {
                 return@withContext try {
                     f.inputStream().use { i -> FileOutputStream(copia).use { o -> i.copyTo(o) } }
                     if (copia.length() == 0L) { copia.delete(); null } else copia.path
-                } catch (e: Exception) { copia.delete(); null }
+                } catch (e: Exception) { registrar(e); copia.delete(); null }
             }
         }
         val destino = File(pastaCompartilhar, "${UUID.randomUUID()}.jpg")
@@ -96,9 +103,9 @@ class ArquivosImagemAndroid(private val app: Application) : ArquivosImagem {
             FileOutputStream(temporario).use { bitmap.compress(Bitmap.CompressFormat.JPEG, Redimensionamento.QUALIDADE_JPEG, it) }
             if (!temporario.renameTo(destino)) { temporario.delete(); false } else true
         } catch (e: Exception) {
-            temporario.delete(); false
+            registrar(e); temporario.delete(); false
         } catch (e: OutOfMemoryError) {
-            temporario.delete(); false
+            registrar(e); temporario.delete(); false
         } finally {
             bitmap?.recycle()
         }

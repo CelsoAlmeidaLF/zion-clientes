@@ -82,6 +82,14 @@ Mesmo comportamento da ZION Agenda 0.5.0 (RN-41 a RN-46 em `../zion-agenda/REGRA
 
 **O que só dá para validar no aparelho:** `BiometricPrompt` e `CryptoObject` (digital e rosto, Android 9 a 16), invalidação ao cadastrar outra digital, Keystore (TEE e StrongBox), `clearApplicationUserData`, `FLAG_SECURE` nos recentes e na captura, retomar a navegação e a fila depois de desbloquear (NavHost sai e volta da composição), WhatsApp real indo e voltando dentro do tempo e fora dele, tempo de 600 mil iterações em aparelho de entrada, TalkBack e alvos de toque.
 
+## Registro de erros (0.5.1)
+
+Configurações > Diagnóstico > Registro de erros. Todo erro que o app trata (importar contatos, salvar nos contatos, exportar, backup, exclusão em lote, envio pelo WhatsApp, modelos com imagem) abre o diálogo "Algo deu errado" e vai para o registro, em vez de fechar o app. Se o app fechar mesmo assim, o próximo início avisa "O app fechou da última vez".
+
+- Cada item tem data e hora, versão (nome e código), fluxo, tipo da exceção, mensagem, pilha e se foi "Tratado" ou "Fechou o app". O topo mostra modelo do aparelho, Android/API e se PIN e biometria estão ligados.
+- Ações: ver detalhes, copiar um, copiar tudo, compartilhar (só quando você toca; o app continua sem permissão de internet) e apagar tudo (com confirmação).
+- Privacidade: nunca entram nomes, telefones, aniversários, texto de mensagens nem PIN. Sequências de 8 ou mais dígitos são mascaradas, `ContentValues` e valores de `SQLiteConstraintException` são omitidos. Limite de 200 registros ou 1 MB (os mais antigos saem). Fica em `filesDir/diagnostico`, fora do Room, do backup do sistema e das exportações. A tela só abre com o app destrancado.
+
 ## Modelo de dados (pronto para a exportação futura)
 Cliente: `id` (UUID em texto, estável), `nome`, `celular` (só dígitos nacionais), `aniversario` (ISO `AAAA-MM-DD` ou `--MM-DD` sem ano), `criadoEm` e `atualizadoEm` (ISO-8601 UTC), `ultimaMensagem` (data ISO, opcional). Modelos de mensagem: `id`, `titulo`, `corpo`, `criadoEm`, `atualizadoEm`, `imagem` (caminho opcional). Banco Room na versão 3 (migração 1 para 2 preserva os clientes e semeia os 3 modelos iniciais; 2 para 3 só acrescenta a coluna `imagem`).
 
