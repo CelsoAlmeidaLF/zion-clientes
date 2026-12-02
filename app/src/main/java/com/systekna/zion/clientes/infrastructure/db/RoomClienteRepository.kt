@@ -13,4 +13,5 @@ class RoomClienteRepository(private val dao: ClienteDao) : ClienteRepository {
     override suspend fun inserir(cliente: Cliente) = dao.inserir(ClienteEntity.deDominio(cliente))
     override suspend fun atualizar(cliente: Cliente) = dao.atualizar(ClienteEntity.deDominio(cliente))
     override suspend fun excluir(id: String) = dao.excluir(id)
+    override suspend fun registrarUltimaMensagem(id: String, dataIso: String) = dao.registrarUltimaMensagem(id, dataIso)
 }

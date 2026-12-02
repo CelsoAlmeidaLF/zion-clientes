@@ -16,10 +16,12 @@ data class ClienteEntity(
     val aniversario: String?,
     @androidx.room.ColumnInfo(name = "criado_em") val criadoEm: String,
     @androidx.room.ColumnInfo(name = "atualizado_em") val atualizadoEm: String,
+    /** Só a data (yyyy-MM-dd) da última mensagem aberta; null se nunca. */
+    @androidx.room.ColumnInfo(name = "ultima_mensagem") val ultimaMensagem: String? = null,
 ) {
-    fun paraDominio() = Cliente(id, nome, celular, Aniversario.parse(aniversario), criadoEm, atualizadoEm)
+    fun paraDominio() = Cliente(id, nome, celular, Aniversario.parse(aniversario), criadoEm, atualizadoEm, ultimaMensagem)
 
     companion object {
-        fun deDominio(c: Cliente) = ClienteEntity(c.id, c.nome, c.celular, c.chaveCelular, c.aniversario?.serializar(), c.criadoEm, c.atualizadoEm)
+        fun deDominio(c: Cliente) = ClienteEntity(c.id, c.nome, c.celular, c.chaveCelular, c.aniversario?.serializar(), c.criadoEm, c.atualizadoEm, c.ultimaMensagem)
     }
 }

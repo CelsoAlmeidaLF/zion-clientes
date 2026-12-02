@@ -18,6 +18,13 @@ data class Aniversario(val dia: Int, val mes: Int, val ano: Int? = null) {
     /** Forma exibida: dd/MM/yyyy ou dd/MM. */
     fun formatar(): String = if (ano != null) "%02d/%02d/%04d".format(dia, mes, ano) else "%02d/%02d".format(dia, mes)
 
+    /**
+     * Data em que o aniversário cai no [ano] informado (ignora o ano de nascimento).
+     * Regra: 29/02 em ano não bissexto é comemorado em 28/02.
+     */
+    fun ocorrenciaEm(ano: Int): LocalDate =
+        LocalDate.of(ano, mes, dia.coerceAtMost(YearMonth.of(ano, mes).lengthOfMonth()))
+
     fun comoLocalDate(anoPadrao: Int): LocalDate =
         LocalDate.of(ano ?: anoPadrao, mes, dia.coerceAtMost(YearMonth.of(ano ?: anoPadrao, mes).lengthOfMonth()))
 

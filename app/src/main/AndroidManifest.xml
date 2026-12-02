@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Única permissão: ler a agenda do aparelho. Sem INTERNET: os dados nunca saem do celular. -->
+    <!-- Única permissão: ler a agenda do aparelho. Sem INTERNET: os dados nunca saem do celular. O WhatsApp é aberto por intent; o app não envia nada. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!-- Visibilidade de pacotes (API 30+): só para saber se o WhatsApp / WhatsApp Business está instalado.
+         Não é permissão e não dá acesso à internet. -->
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
 
     <application
         android:name=".ZionClientesApp"

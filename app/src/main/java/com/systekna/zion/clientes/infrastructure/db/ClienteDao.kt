@@ -27,6 +27,9 @@ interface ClienteDao {
     @Update
     suspend fun atualizar(c: ClienteEntity)
 
+    @Query("UPDATE clientes SET ultima_mensagem = :data WHERE id = :id")
+    suspend fun registrarUltimaMensagem(id: String, data: String)
+
     @Query("DELETE FROM clientes WHERE id = :id")
     suspend fun excluir(id: String)
 }

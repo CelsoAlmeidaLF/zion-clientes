@@ -4,17 +4,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.systekna.zion.clientes.application.ExcluirCliente
 import com.systekna.zion.clientes.application.ListarClientes
+import com.systekna.zion.clientes.domain.Aniversariantes
 import com.systekna.zion.clientes.domain.Cliente
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import java.time.LocalDate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ListaViewModel(
-    listar: ListarClientes,
+    private val listar: ListarClientes,
     private val excluir: ExcluirCliente,
 ) : ViewModel() {
     private val _busca = MutableStateFlow("")
@@ -26,9 +31,45 @@ class ListaViewModel(
         .flatMapLatest { listar(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Quantos clientes fazem aniversário hoje (sobre a base inteira, sem o filtro da busca). */
+    val aniversariantesHoje: StateFlow<Int> = listar("")
+        .map { Aniversariantes.deHoje(it, LocalDate.now()).size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    private val _modoSelecao = MutableStateFlow(false)
+    val modoSelecao: StateFlow<Boolean> = _modoSelecao
+
+    private val _selecionados = MutableStateFlow<Set<String>>(emptySet())
+    val selecionados: StateFlow<Set<String>> = _selecionados
+
     fun buscar(texto: String) { _busca.value = texto }
+
+    /** Botão "Selecionar" ou toque longo (com o cliente que foi tocado). */
+    fun entrarSelecao(primeiroId: String? = null) {
+        _modoSelecao.value = true
+        if (primeiroId != null) _selecionados.update { it + primeiroId }
+    }
+
+    fun alternar(id: String) = _selecionados.update { if (id in it) it - id else it + id }
+
+    /** Marca todos os clientes que passam pelo filtro de busca atual. */
+    fun selecionarTodosFiltrados() {
+        val ids = clientes.value.orEmpty().map { it.id }
+        _selecionados.update { it + ids }
+    }
+
+    fun limparSelecao() { _selecionados.value = emptySet() }
+
+    fun sairSelecao() { _modoSelecao.value = false; _selecionados.value = emptySet() }
+
+    /** Clientes selecionados (inclusive os fora do filtro atual), na ordem alfabética da base. */
+    suspend fun selecionadosEmOrdem(): List<Cliente> {
+        val sel = _selecionados.value
+        return listar("").first().filter { it.id in sel }
+    }
 
     fun excluir(cliente: Cliente) {
         viewModelScope.launch { excluir(cliente.id) }
+        _selecionados.update { it - cliente.id }
     }
 }

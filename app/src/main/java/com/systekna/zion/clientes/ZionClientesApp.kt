@@ -1,7 +1,14 @@
 package com.systekna.zion.clientes
 
 import android.app.Application
+import com.systekna.zion.clientes.application.AbrirMensagem
 import com.systekna.zion.clientes.application.ExcluirCliente
+import com.systekna.zion.clientes.application.ExcluirModelo
+import com.systekna.zion.clientes.application.ListarModelos
+import com.systekna.zion.clientes.application.SalvarModelo
+import com.systekna.zion.clientes.domain.ModeloRepository
+import com.systekna.zion.clientes.infrastructure.db.RoomModeloRepository
+import com.systekna.zion.clientes.infrastructure.whatsapp.AbridorWhatsAppAndroid
 import com.systekna.zion.clientes.application.ImportarContatos
 import com.systekna.zion.clientes.application.ListarClientes
 import com.systekna.zion.clientes.application.SalvarCliente
@@ -21,7 +28,14 @@ class ZionClientesApp : Application() {
     }
 
     class Container(app: Application) {
-        val repositorio: ClienteRepository = RoomClienteRepository(AppDatabase.criar(app).clienteDao())
+        private val banco = AppDatabase.criar(app)
+        val repositorio: ClienteRepository = RoomClienteRepository(banco.clienteDao())
+        val modelos: ModeloRepository = RoomModeloRepository(banco.modeloDao())
+        val abridorWhatsApp = AbridorWhatsAppAndroid(app)
+        val listarModelos = ListarModelos(modelos)
+        val salvarModelo = SalvarModelo(modelos)
+        val excluirModelo = ExcluirModelo(modelos)
+        val abrirMensagem = AbrirMensagem(repositorio, abridorWhatsApp)
         private val fonteContatos = ContactsContractFonte(app.contentResolver)
         val listarClientes = ListarClientes(repositorio)
         val salvarCliente = SalvarCliente(repositorio)

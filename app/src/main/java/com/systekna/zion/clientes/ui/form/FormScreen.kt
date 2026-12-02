@@ -50,6 +50,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.domain.Aniversario
+import com.systekna.zion.clientes.domain.Cliente
+import com.systekna.zion.clientes.ui.envio.AvisoDialog
+import com.systekna.zion.clientes.ui.envio.EnvioViewModel
+import com.systekna.zion.clientes.ui.envio.EscolherMensagemDialog
 import com.systekna.zion.clientes.domain.Telefone
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
 import com.systekna.zion.clientes.ui.componentes.BotaoContorno
@@ -92,11 +96,14 @@ private object MascaraCelular : VisualTransformation {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FormScreen(vm: FormViewModel, onConcluir: () -> Unit, onVoltar: () -> Unit) {
+fun FormScreen(vm: FormViewModel, envio: EnvioViewModel, onConcluir: () -> Unit, onVoltar: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     var confirmarExclusao by remember { mutableStateOf(false) }
     var mostrarPicker by remember { mutableStateOf(false) }
     var forcarAno by remember { mutableStateOf(false) }
+    var mensagem by remember { mutableStateOf(false) }
+    val modelos by envio.modelos.collectAsStateWithLifecycle()
+    val aviso by envio.aviso.collectAsStateWithLifecycle()
 
     LaunchedEffect(s.concluido) { if (s.concluido) onConcluir() }
     LaunchedEffect(s.naoEncontrado) { if (s.naoEncontrado) onVoltar() }
@@ -154,11 +161,26 @@ fun FormScreen(vm: FormViewModel, onConcluir: () -> Unit, onVoltar: () -> Unit) 
             }
             BotaoAcao(if (s.salvando) "Salvando..." else "Salvar", vm::salvar, Modifier.fillMaxWidth(), enabled = !s.salvando)
             if (editando) {
+                BotaoContorno("Mensagem no WhatsApp", { mensagem = true }, Modifier.fillMaxWidth())
+            }
+            if (editando) {
                 BotaoContorno("Excluir cliente", { confirmarExclusao = true }, Modifier.fillMaxWidth(), perigo = true)
             }
             Box(Modifier.navigationBarsPadding())
         }
     }
+
+    if (mensagem && s.id != null) {
+        // Usa o que está na tela (nome, celular, aniversário); o id é o do cliente salvo.
+        val agora = Instant.now().toString()
+        val clienteTela = Cliente(s.id!!, s.nome.trim(), s.celular, s.aniversario, agora, agora)
+        EscolherMensagemDialog(
+            modelos = modelos, exemplo = clienteTela, modoFila = false, total = 1, modeloInicialId = null,
+            onConfirmar = { texto -> envio.abrirIndividual(clienteTela, texto); mensagem = false },
+            onCancelar = { mensagem = false },
+        )
+    }
+    aviso?.let { AvisoDialog(it, envio::dispensarAviso) }
 
     if (confirmarExclusao) {
         ConfirmarExclusao(s.nome.ifBlank { "Este cliente" }, onConfirmar = { confirmarExclusao = false; vm.excluir() }, onCancelar = { confirmarExclusao = false })

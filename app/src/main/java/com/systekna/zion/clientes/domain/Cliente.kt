@@ -8,6 +8,7 @@ import java.util.UUID
  * - [id]: UUID em texto, estável (nunca muda, não depende do banco);
  * - [celular]: só dígitos nacionais (a máscara é da tela);
  * - [aniversario]: serializa em ISO (AAAA-MM-DD ou --MM-DD);
+ * - [ultimaMensagem]: só a data da última mensagem aberta (local, sem conteúdo);
  * - [criadoEm] / [atualizadoEm]: instantes ISO-8601 em UTC (ex.: 2026-12-02T13:45:10Z).
  */
 data class Cliente(
@@ -17,6 +18,8 @@ data class Cliente(
     val aniversario: Aniversario? = null,
     val criadoEm: String,
     val atualizadoEm: String,
+    /** Data (ISO yyyy-MM-dd) em que a última mensagem foi aberta no WhatsApp. Nunca guarda o texto. */
+    val ultimaMensagem: String? = null,
 ) {
     /** Chave de deduplicação por celular. */
     val chaveCelular: String get() = Telefone.chave(celular)

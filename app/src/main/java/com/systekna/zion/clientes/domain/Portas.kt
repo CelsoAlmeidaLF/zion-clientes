@@ -11,6 +11,26 @@ interface ClienteRepository {
     suspend fun inserir(cliente: Cliente)
     suspend fun atualizar(cliente: Cliente)
     suspend fun excluir(id: String)
+
+    /** Grava só a data da última mensagem (não mexe em atualizadoEm). */
+    suspend fun registrarUltimaMensagem(id: String, dataIso: String)
+}
+
+/** Resultado de tentar abrir o WhatsApp. */
+enum class ResultadoAbertura { ABERTO, SEM_WHATSAPP, FALHA, TEXTO_LONGO }
+
+/** Porta de saída: abre o WhatsApp numa conversa já com o texto pronto. Nunca envia sozinho. */
+interface AbridorWhatsApp {
+    fun abrir(url: String): ResultadoAbertura
+}
+
+/** Porta de saída: persistência dos modelos de mensagem. */
+interface ModeloRepository {
+    fun observarTodos(): Flow<List<ModeloMensagem>>
+    suspend fun buscarPorId(id: String): ModeloMensagem?
+    suspend fun inserir(modelo: ModeloMensagem)
+    suspend fun atualizar(modelo: ModeloMensagem)
+    suspend fun excluir(id: String)
 }
 
 /** Telefone cru vindo da agenda do aparelho. */

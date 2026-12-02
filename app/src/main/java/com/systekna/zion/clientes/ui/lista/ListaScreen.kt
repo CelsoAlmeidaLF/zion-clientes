@@ -2,7 +2,8 @@ package com.systekna.zion.clientes.ui.lista
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +43,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.clickable
 import com.systekna.zion.clientes.R
+import com.systekna.zion.clientes.domain.UltimaMensagem
+import com.systekna.zion.clientes.ui.envio.AvisoDialog
+import com.systekna.zion.clientes.ui.envio.EnvioViewModel
+import com.systekna.zion.clientes.ui.envio.EscolherMensagemDialog
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 import com.systekna.zion.clientes.domain.Cliente
 import com.systekna.zion.clientes.domain.Telefone
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
@@ -61,37 +72,101 @@ import com.systekna.zion.clientes.ui.theme.TextPlaceholder
 import com.systekna.zion.clientes.ui.theme.TextPrimary
 import com.systekna.zion.clientes.ui.theme.TextSecondary
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ListaScreen(
     vm: ListaViewModel,
+    envio: EnvioViewModel,
     onNovo: () -> Unit,
     onEditar: (String) -> Unit,
     onImportar: () -> Unit,
+    onModelos: () -> Unit,
+    onAniversariantes: () -> Unit,
+    onFila: () -> Unit,
 ) {
     val clientes by vm.clientes.collectAsStateWithLifecycle()
     val busca by vm.busca.collectAsStateWithLifecycle()
+    val modoSelecao by vm.modoSelecao.collectAsStateWithLifecycle()
+    val selecionados by vm.selecionados.collectAsStateWithLifecycle()
+    val aniversHoje by vm.aniversariantesHoje.collectAsStateWithLifecycle()
+    val modelos by envio.modelos.collectAsStateWithLifecycle()
+    val fila by envio.filaUi.collectAsStateWithLifecycle()
+    val aviso by envio.aviso.collectAsStateWithLifecycle()
+    val escopo = rememberCoroutineScope()
     var paraExcluir by remember { mutableStateOf<Cliente?>(null) }
+    var individual by remember { mutableStateOf<Cliente?>(null) }
+    var paraFila by remember { mutableStateOf<List<Cliente>?>(null) }
+    val hoje = remember { LocalDate.now() }
+
+    // Voltar fecha a seleção antes de sair do app.
+    androidx.activity.compose.BackHandler(enabled = modoSelecao) { vm.sairSelecao() }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            ZionAppBar(
-                titulo = "Clientes",
-                sobretitulo = "ZION",
-                acoes = {
-                    IconButton(onClick = onImportar, Modifier.size(Dimens.TouchMin)) {
-                        ZIcon(R.drawable.ic_download, "Importar contatos do celular", tint = TextOnColor)
-                    }
-                },
-            )
+            if (modoSelecao) {
+                ZionAppBar(
+                    titulo = if (selecionados.isEmpty()) "Selecione clientes" else "${selecionados.size} ${if (selecionados.size == 1) "selecionado" else "selecionados"}",
+                    sobretitulo = "ZION",
+                    iconeNavegacao = R.drawable.ic_x, descricaoNavegacao = "Sair da seleção", onNavegar = vm::sairSelecao,
+                )
+            } else {
+                ZionAppBar(
+                    titulo = "Clientes",
+                    sobretitulo = "ZION",
+                    acoes = {
+                        IconButton(onClick = { vm.entrarSelecao() }, Modifier.size(Dimens.TouchMin)) {
+                            ZIcon(R.drawable.ic_list_checks, "Selecionar clientes para enviar mensagem", tint = TextOnColor)
+                        }
+                        IconButton(onClick = onAniversariantes, Modifier.size(Dimens.TouchMin)) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                ZIcon(R.drawable.ic_cake, if (aniversHoje > 0) "Aniversariantes: $aniversHoje hoje" else "Aniversariantes", tint = TextOnColor)
+                                if (aniversHoje > 0) {
+                                    Text(
+                                        aniversHoje.toString(), style = MaterialTheme.typography.labelSmall, color = Brand,
+                                        modifier = Modifier.background(TextOnColor, CircleShape).padding(horizontal = 5.dp),
+                                    )
+                                }
+                            }
+                        }
+                        IconButton(onClick = onModelos, Modifier.size(Dimens.TouchMin)) {
+                            ZIcon(R.drawable.ic_file_text, "Modelos de mensagem", tint = TextOnColor)
+                        }
+                        IconButton(onClick = onImportar, Modifier.size(Dimens.TouchMin)) {
+                            ZIcon(R.drawable.ic_download, "Importar contatos do celular", tint = TextOnColor)
+                        }
+                    },
+                )
+            }
             CampoBusca(busca, vm::buscar)
             HorizontalDivider(color = BorderDefault)
+            if (modoSelecao) {
+                Row(Modifier.fillMaxWidth().background(Surface0).padding(horizontal = Dimens.Space2), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = vm::selecionarTodosFiltrados) { Text("Selecionar todos os filtrados", color = Action, style = MaterialTheme.typography.labelLarge) }
+                    if (selecionados.isNotEmpty()) TextButton(onClick = vm::limparSelecao) { Text("Limpar", color = TextSecondary, style = MaterialTheme.typography.labelLarge) }
+                }
+                HorizontalDivider(color = BorderDefault)
+            } else if (fila != null) {
+                val f = fila!!
+                Row(
+                    Modifier.fillMaxWidth().background(Surface2).clickable(onClickLabel = "Abrir a fila de envio", onClick = onFila)
+                        .heightIn(min = Dimens.TouchMin).padding(horizontal = Dimens.Space5),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space3),
+                ) {
+                    ZIcon(R.drawable.ic_send, null, tint = Action)
+                    Text(
+                        if (f.encerrada) "Fila encerrada: ver resumo" else "Fila em andamento: ${f.posicao} de ${f.total}. Toque para continuar",
+                        style = MaterialTheme.typography.labelLarge, color = TextPrimary,
+                    )
+                }
+                HorizontalDivider(color = BorderDefault)
+            }
             val lista = clientes
             when {
                 lista == null -> Unit
-                lista.isEmpty() -> EstadoVazio(temBusca = busca.isNotBlank(), onImportar = onImportar)
+                lista.isEmpty() -> Box(Modifier.weight(1f)) { EstadoVazio(temBusca = busca.isNotBlank(), onImportar = onImportar) }
                 else -> LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = Dimens.Fab + Dimens.FabMarginBottom + Dimens.Space7),
+                    Modifier.weight(1f),
+                    contentPadding = PaddingValues(bottom = if (modoSelecao) Dimens.Space5 else Dimens.Fab + Dimens.FabMarginBottom + Dimens.Space7),
                 ) {
                     item {
                         Text(
@@ -101,27 +176,62 @@ fun ListaScreen(
                         )
                     }
                     items(lista, key = { it.id }) { c ->
-                        LinhaCliente(c, onClick = { onEditar(c.id) }, onExcluir = { paraExcluir = c })
+                        LinhaCliente(
+                            c, hoje = hoje, modoSelecao = modoSelecao, marcado = c.id in selecionados,
+                            onClick = { if (modoSelecao) vm.alternar(c.id) else onEditar(c.id) },
+                            onLongClick = { if (!modoSelecao) vm.entrarSelecao(c.id) else vm.alternar(c.id) },
+                            onWhatsApp = { individual = c },
+                            onExcluir = { paraExcluir = c },
+                        )
                         HorizontalDivider(color = BorderDefault)
                     }
                 }
             }
+            if (modoSelecao) {
+                Column(Modifier.fillMaxWidth().background(Surface0).navigationBarsPadding().padding(Dimens.Space5)) {
+                    BotaoAcao(
+                        if (selecionados.isEmpty()) "Enviar mensagem" else "Enviar mensagem (${selecionados.size})",
+                        onClick = { escopo.launch { paraFila = vm.selecionadosEmOrdem().takeIf { it.isNotEmpty() } } },
+                        modifier = Modifier.fillMaxWidth(), enabled = selecionados.isNotEmpty(),
+                    )
+                }
+            }
         }
-        Box(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                .padding(end = Dimens.FabMarginEnd, bottom = Dimens.FabMarginBottom)
-                .size(Dimens.Fab)
-                .shadow(12.dp, CircleShape, ambientColor = ActionShadow, spotColor = ActionShadow)
-                .background(Action, CircleShape)
-                .clickable(onClickLabel = "Novo cliente", onClick = onNovo)
-                .semantics { contentDescription = "Novo cliente" },
-            contentAlignment = Alignment.Center,
-        ) { ZIcon(R.drawable.ic_plus, null, tint = TextOnColor, size = Dimens.FabIcon) }
+        if (!modoSelecao) {
+            Box(
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
+                    .padding(end = Dimens.FabMarginEnd, bottom = Dimens.FabMarginBottom)
+                    .size(Dimens.Fab)
+                    .shadow(12.dp, CircleShape, ambientColor = ActionShadow, spotColor = ActionShadow)
+                    .background(Action, CircleShape)
+                    .clickable(onClickLabel = "Novo cliente", onClick = onNovo)
+                    .semantics { contentDescription = "Novo cliente" },
+                contentAlignment = Alignment.Center,
+            ) { ZIcon(R.drawable.ic_plus, null, tint = TextOnColor, size = Dimens.FabIcon) }
+        }
     }
 
     paraExcluir?.let { c ->
         ConfirmarExclusao(c.nome, onConfirmar = { vm.excluir(c); paraExcluir = null }, onCancelar = { paraExcluir = null })
     }
+    individual?.let { c ->
+        EscolherMensagemDialog(
+            modelos = modelos, exemplo = c, modoFila = false, total = 1, modeloInicialId = null,
+            onConfirmar = { texto -> envio.abrirIndividual(c, texto); individual = null },
+            onCancelar = { individual = null },
+        )
+    }
+    paraFila?.let { alvo ->
+        EscolherMensagemDialog(
+            modelos = modelos, exemplo = alvo.firstOrNull(), modoFila = true, total = alvo.size, modeloInicialId = null,
+            onConfirmar = { corpo ->
+                paraFila = null
+                envio.iniciarFila(alvo.map { it.id }, corpo) { vm.sairSelecao(); onFila() }
+            },
+            onCancelar = { paraFila = null },
+        )
+    }
+    aviso?.let { AvisoDialog(it, envio::dispensarAviso) }
 }
 
 @Composable
@@ -147,14 +257,22 @@ private fun CampoBusca(valor: String, onChange: (String) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LinhaCliente(c: Cliente, onClick: () -> Unit, onExcluir: () -> Unit) {
+private fun LinhaCliente(
+    c: Cliente, hoje: LocalDate, modoSelecao: Boolean, marcado: Boolean,
+    onClick: () -> Unit, onLongClick: () -> Unit, onWhatsApp: () -> Unit, onExcluir: () -> Unit,
+) {
+    val ultima = UltimaMensagem.formatar(c.ultimaMensagem, hoje)
     Row(
-        Modifier.fillMaxWidth().background(Surface0).heightIn(min = Dimens.ListItem)
-            .clickable(onClickLabel = "Editar ${c.nome}", onClick = onClick)
-            .padding(start = Dimens.Space5, top = Dimens.Space2, bottom = Dimens.Space2),
+        Modifier.fillMaxWidth().background(if (marcado) Surface2 else Surface0).heightIn(min = Dimens.ListItem)
+            .combinedClickable(onClickLabel = if (modoSelecao) "Marcar ${c.nome}" else "Editar ${c.nome}", onLongClickLabel = "Selecionar ${c.nome}", onClick = onClick, onLongClick = onLongClick)
+            .padding(start = if (modoSelecao) Dimens.Space2 else Dimens.Space5, top = Dimens.Space2, bottom = Dimens.Space2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (modoSelecao) {
+            Checkbox(checked = marcado, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = Action), modifier = Modifier.padding(end = Dimens.Space3, start = Dimens.Space2))
+        }
         Box(Modifier.size(Dimens.AvatarMd).background(Brand, CircleShape), contentAlignment = Alignment.Center) {
             Text(iniciais(c.nome), style = MaterialTheme.typography.labelMedium, color = TextOnColor)
         }
@@ -169,9 +287,15 @@ private fun LinhaCliente(c: Cliente, onClick: () -> Unit, onExcluir: () -> Unit)
                     }
                 }
             }
+            if (ultima != null) Text("Última mensagem: $ultima", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
-        IconButton(onClick = onExcluir, Modifier.size(Dimens.TouchMin)) {
-            ZIcon(R.drawable.ic_trash, "Excluir ${c.nome}", tint = DangerText)
+        if (!modoSelecao) {
+            IconButton(onClick = onWhatsApp, Modifier.size(Dimens.TouchMin)) {
+                ZIcon(R.drawable.ic_message_circle, "Enviar mensagem no WhatsApp para ${c.nome}", tint = Action)
+            }
+            IconButton(onClick = onExcluir, Modifier.size(Dimens.TouchMin)) {
+                ZIcon(R.drawable.ic_trash, "Excluir ${c.nome}", tint = DangerText)
+            }
         }
     }
 }

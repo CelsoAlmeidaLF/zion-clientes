@@ -24,8 +24,8 @@ android {
         applicationId = "com.systekna.zion.clientes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     signingConfigs {
@@ -88,4 +88,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // SQLite real na JVM só para testar a migração v1 para v2 (não entra no APK).
+    testImplementation(libs.sqlite.jdbc)
 }
