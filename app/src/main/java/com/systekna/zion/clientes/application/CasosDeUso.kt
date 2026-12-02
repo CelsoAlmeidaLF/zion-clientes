@@ -107,3 +107,12 @@ class SalvarCliente(
 class ExcluirCliente(private val repositorio: ClienteRepository) {
     suspend operator fun invoke(id: String) = repositorio.excluir(id)
 }
+
+/**
+ * Exclui vários clientes de uma vez (transação no repositório). Devolve quantos foram de fato removidos.
+ * Fila de envio ativa: ela já pula cliente que sumiu da base (ver EnvioViewModel), então nada a fazer aqui.
+ */
+class ExcluirClientes(private val repositorio: ClienteRepository) {
+    suspend operator fun invoke(ids: Collection<String>): Int =
+        if (ids.isEmpty()) 0 else repositorio.excluirVarios(ids)
+}

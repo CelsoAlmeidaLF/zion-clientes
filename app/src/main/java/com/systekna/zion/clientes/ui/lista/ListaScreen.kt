@@ -24,7 +24,13 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import com.systekna.zion.clientes.domain.ExclusaoLote
+import com.systekna.zion.clientes.ui.componentes.BotaoContorno
+import com.systekna.zion.clientes.ui.componentes.BotaoPerigo
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -80,7 +86,6 @@ fun ListaScreen(
     onNovo: () -> Unit,
     onEditar: (String) -> Unit,
     onImportar: () -> Unit,
-    onModelos: () -> Unit,
     onAniversariantes: () -> Unit,
     onFila: () -> Unit,
     onConfiguracoes: () -> Unit,
@@ -93,10 +98,18 @@ fun ListaScreen(
     val modelos by envio.modelos.collectAsStateWithLifecycle()
     val fila by envio.filaUi.collectAsStateWithLifecycle()
     val escopo = rememberCoroutineScope()
+    val excluidos by vm.excluidos.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    var confirmarLote by remember { mutableStateOf(false) }
     var paraExcluir by remember { mutableStateOf<Cliente?>(null) }
     var individual by remember { mutableStateOf<Cliente?>(null) }
     var paraFila by remember { mutableStateOf<List<Cliente>?>(null) }
     val hoje = remember { LocalDate.now() }
+
+    // Resultado da exclusão em lote: "12 clientes excluídos" (o modo seleção já foi encerrado pelo ViewModel).
+    LaunchedEffect(excluidos) {
+        excluidos?.let { snackbar.showSnackbar(ExclusaoLote.resultado(it)); vm.consumirExcluidos() }
+    }
 
     // Voltar fecha a seleção antes de sair do app.
     androidx.activity.compose.BackHandler(enabled = modoSelecao) { vm.sairSelecao() }
@@ -127,12 +140,6 @@ fun ListaScreen(
                                     )
                                 }
                             }
-                        }
-                        IconButton(onClick = onModelos, Modifier.size(Dimens.TouchMin)) {
-                            ZIcon(R.drawable.ic_file_text, "Modelos de mensagem", tint = TextOnColor)
-                        }
-                        IconButton(onClick = onImportar, Modifier.size(Dimens.TouchMin)) {
-                            ZIcon(R.drawable.ic_download, "Importar contatos do celular", tint = TextOnColor)
                         }
                         IconButton(onClick = onConfiguracoes, Modifier.size(Dimens.TouchMin)) {
                             ZIcon(R.drawable.ic_settings, "Configurações", tint = TextOnColor)
@@ -197,9 +204,18 @@ fun ListaScreen(
                         onClick = { escopo.launch { paraFila = vm.selecionadosEmOrdem().takeIf { it.isNotEmpty() } } },
                         modifier = Modifier.fillMaxWidth(), enabled = selecionados.isNotEmpty(),
                     )
+                    BotaoContorno(
+                        "Excluir selecionados", onClick = { confirmarLote = true },
+                        modifier = Modifier.fillMaxWidth().padding(top = Dimens.Space3),
+                        perigo = true, enabled = selecionados.isNotEmpty(), icone = R.drawable.ic_trash,
+                    )
                 }
             }
         }
+        SnackbarHost(
+            snackbar,
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Dimens.Fab + Dimens.FabMarginBottom + Dimens.Space3),
+        )
         if (!modoSelecao) {
             Box(
                 Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
@@ -214,6 +230,10 @@ fun ListaScreen(
         }
     }
 
+    if (confirmarLote) {
+        val n = selecionados.size
+        ConfirmarExclusaoLote(n, onConfirmar = { confirmarLote = false; vm.excluirSelecionados() }, onCancelar = { confirmarLote = false })
+    }
     paraExcluir?.let { c ->
         ConfirmarExclusao(c.nome, onConfirmar = { vm.excluir(c); paraExcluir = null }, onCancelar = { paraExcluir = null })
     }
@@ -333,6 +353,21 @@ fun ConfirmarExclusao(nome: String, onConfirmar: () -> Unit, onCancelar: () -> U
         text = { Text("$nome será removido do banco do aparelho. Esta ação não pode ser desfeita.", style = MaterialTheme.typography.bodyMedium) },
         confirmButton = { TextButton(onClick = onConfirmar) { Text("Excluir", color = DangerText, style = MaterialTheme.typography.labelLarge) } },
         dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar", color = TextSecondary, style = MaterialTheme.typography.labelLarge) } },
+    )
+}
+
+/** Confirma a exclusão em lote com a quantidade e um botão de perigo; não há como desfazer. */
+@Composable
+fun ConfirmarExclusaoLote(quantidade: Int, onConfirmar: () -> Unit, onCancelar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        containerColor = Surface0,
+        icon = { ZIcon(R.drawable.ic_trash, null, tint = DangerText) },
+        title = { Text(ExclusaoLote.titulo(quantidade), style = MaterialTheme.typography.titleLarge) },
+        text = { Text(ExclusaoLote.AVISO, style = MaterialTheme.typography.bodyMedium) },
+        confirmButton = { BotaoPerigo(ExclusaoLote.botao(quantidade), onConfirmar) },
+        dismissButton = { TextButton(onClick = onCancelar, Modifier.heightIn(min = Dimens.TouchMin)) { Text("Cancelar", color = TextSecondary, style = MaterialTheme.typography.labelLarge) } },
     )
 }
 

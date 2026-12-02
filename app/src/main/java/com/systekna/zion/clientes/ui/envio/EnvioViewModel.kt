@@ -153,6 +153,12 @@ class EnvioViewModel(
     /** Abre o diálogo de escolha só para trocar a preferência (sem abrir nada depois). */
     fun trocarWhatsApp() { aoEscolher = null; _whatsApp.value = lerWhatsApp(); _escolhendoWhatsApp.value = true }
 
+    /** Configurações: volta a "perguntar de novo" (apaga o WhatsApp padrão salvo). */
+    fun perguntarDeNovo() { abrirMensagem.definirPreferido(null); _whatsApp.value = lerWhatsApp() }
+
+    /** Relê quais WhatsApp estão instalados e a escolha salva (ao abrir Configurações). */
+    fun atualizarWhatsApp() { _whatsApp.value = lerWhatsApp() }
+
     fun cancelarEscolhaWhatsApp() { aoEscolher = null; _escolhendoWhatsApp.value = false }
 
     private fun lerWhatsApp() = EstadoWhatsApp(abrirMensagem.instalados(), abrirMensagem.preferido())

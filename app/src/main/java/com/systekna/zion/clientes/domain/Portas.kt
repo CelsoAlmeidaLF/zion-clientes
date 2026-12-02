@@ -12,6 +12,12 @@ interface ClienteRepository {
     suspend fun atualizar(cliente: Cliente)
     suspend fun excluir(id: String)
 
+    /**
+     * Exclui vários clientes de uma vez, tudo ou nada (uma transação). Devolve quantos existiam e foram removidos
+     * (ids repetidos ou já apagados não contam).
+     */
+    suspend fun excluirVarios(ids: Collection<String>): Int
+
     /** Grava só a data da última mensagem (não mexe em atualizadoEm). */
     suspend fun registrarUltimaMensagem(id: String, dataIso: String)
 }
@@ -107,3 +113,14 @@ interface FonteDeContatos {
 
 /** Resultado da importação mostrado ao usuário. */
 data class ResumoImportacao(val importados: Int, val jaExistiam: Int, val semTelefone: Int)
+
+/** Resultado de abrir o app de Contatos do celular para cadastrar um cliente. */
+enum class ResultadoAgenda { ABERTA, SEM_APP_DE_CONTATOS, FALHA }
+
+/**
+ * Porta de saída: leva o cliente para a agenda do celular. Quem grava o contato é o app de Contatos, depois da
+ * confirmação do usuário: o ZION Clientes não tem (nem pede) a permissão WRITE_CONTACTS.
+ */
+interface AgendaDoCelular {
+    fun abrirCadastro(cliente: Cliente): ResultadoAgenda
+}

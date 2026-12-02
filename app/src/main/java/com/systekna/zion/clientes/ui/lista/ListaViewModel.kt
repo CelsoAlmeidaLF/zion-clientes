@@ -3,6 +3,7 @@ package com.systekna.zion.clientes.ui.lista
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.systekna.zion.clientes.application.ExcluirCliente
+import com.systekna.zion.clientes.application.ExcluirClientes
 import com.systekna.zion.clientes.application.ListarClientes
 import com.systekna.zion.clientes.domain.Aniversariantes
 import com.systekna.zion.clientes.domain.Cliente
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 class ListaViewModel(
     private val listar: ListarClientes,
     private val excluir: ExcluirCliente,
+    private val excluirVarios: ExcluirClientes? = null,
 ) : ViewModel() {
     private val _busca = MutableStateFlow("")
     val busca: StateFlow<String> = _busca
@@ -71,5 +73,26 @@ class ListaViewModel(
     fun excluir(cliente: Cliente) {
         viewModelScope.launch { excluir(cliente.id) }
         _selecionados.update { it - cliente.id }
+    }
+
+    /** Quantos clientes a última exclusão em lote removeu (a tela mostra "N clientes excluídos" e consome). */
+    private val _excluidos = MutableStateFlow<Int?>(null)
+    val excluidos: StateFlow<Int?> = _excluidos
+
+    fun consumirExcluidos() { _excluidos.value = null }
+
+    /**
+     * "Excluir selecionados": remove todos de uma vez (transação) e sai do modo seleção. Roda no escopo do ViewModel,
+     * então girar a tela no meio não cancela. Se falhar, nada é removido (a transação desfaz) e a seleção continua.
+     */
+    fun excluirSelecionados() {
+        val ids = _selecionados.value
+        val caso = excluirVarios ?: return
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val n = runCatching { caso(ids) }.getOrNull() ?: return@launch
+            _excluidos.value = n
+            sairSelecao()
+        }
     }
 }

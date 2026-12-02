@@ -172,7 +172,8 @@ class AbrirMensagem(
     /** O WhatsApp salvo, se ainda estiver instalado. */
     fun preferido(): AppWhatsApp? = preferencia?.preferido?.takeIf { it in abridor.instalados() }
 
-    fun definirPreferido(app: AppWhatsApp) { preferencia?.preferido = app }
+    /** Grava o WhatsApp padrão; null volta a "perguntar de novo". Único ponto de escrita (Configurações e atalhos do envio). */
+    fun definirPreferido(app: AppWhatsApp?) { preferencia?.preferido = app }
 
     /** Um só instalado: ele. Dois: o preferido. Nenhum, ou dois sem preferência: null. */
     private fun alvo(): AppWhatsApp? {

@@ -219,7 +219,7 @@ fun EscolherWhatsAppDialog(estado: EstadoWhatsApp, onEscolher: (AppWhatsApp) -> 
         text = {
             Column {
                 Text(
-                    "Os dois estão instalados. Para enviar imagem, o app precisa abrir um deles direto. A escolha fica salva; você pode trocá-la no envio com imagem.",
+                    "Os dois estão instalados. Para enviar imagem, o app precisa abrir um deles direto. A escolha fica salva; você pode trocá-la depois em Configurações (Mensagens) ou no envio com imagem.",
                     style = MaterialTheme.typography.bodySmall, color = TextSecondary,
                 )
                 estado.instalados.forEach { app ->

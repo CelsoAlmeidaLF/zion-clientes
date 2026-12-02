@@ -20,6 +20,8 @@ import com.systekna.zion.clientes.infrastructure.seguranca.BloqueioPreferencias
 import com.systekna.zion.clientes.infrastructure.sistema.LeitorVersaoAndroid
 import com.systekna.zion.clientes.infrastructure.sistema.NavegadorAndroid
 import com.systekna.zion.clientes.application.ExcluirCliente
+import com.systekna.zion.clientes.application.ExcluirClientes
+import com.systekna.zion.clientes.infrastructure.contacts.AgendaDoCelularAndroid
 import com.systekna.zion.clientes.application.ExcluirModelo
 import com.systekna.zion.clientes.application.LimparCompartilhar
 import com.systekna.zion.clientes.application.ListarModelos
@@ -66,6 +68,9 @@ class ZionClientesApp : Application() {
         val salvarCliente = SalvarCliente(repositorio)
         val excluirCliente = ExcluirCliente(repositorio)
         val importarContatos = ImportarContatos(fonteContatos, repositorio)
+        val excluirClientes = ExcluirClientes(repositorio)
+        /** Cadastro no app de Contatos (sem WRITE_CONTACTS: quem grava é o Contatos). */
+        val agenda = AgendaDoCelularAndroid(app)
 
         // Configurações (0.4.0). Bloqueio por PIN e biometria: tudo fora do Room e de qualquer exportação.
         val bloqueioRepositorio: BloqueioRepositorio = BloqueioPreferencias(app)

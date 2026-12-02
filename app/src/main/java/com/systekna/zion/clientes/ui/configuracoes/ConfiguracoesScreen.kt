@@ -2,6 +2,7 @@ package com.systekna.zion.clientes.ui.configuracoes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.Role
+import com.systekna.zion.clientes.domain.LinhaWhatsApp
+import com.systekna.zion.clientes.ui.envio.EnvioDialogos
+import com.systekna.zion.clientes.ui.envio.EnvioViewModel
+import com.systekna.zion.clientes.ui.theme.Action
+import com.systekna.zion.clientes.ui.theme.TextMuted
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,12 +62,19 @@ import com.systekna.zion.clientes.ui.theme.Surface2
 import com.systekna.zion.clientes.ui.theme.TextPrimary
 import com.systekna.zion.clientes.ui.theme.TextSecondary
 
-/** Tela Configurações: seções Segurança, Atualização e Sobre. */
+/**
+ * Tela Configurações, o lugar de TODO ajuste do app. Seções, nesta ordem: Segurança, Mensagens (modelos e WhatsApp
+ * padrão), Contatos (importar; exportar em breve), Atualização e Sobre.
+ */
 @Composable
 fun ConfiguracoesScreen(
     versao: VersaoApp, bloqueio: BloqueioViewModel, activity: FragmentActivity, biometria: BiometriaAndroid,
-    navegador: AbridorLink, onVoltar: () -> Unit,
+    navegador: AbridorLink, envio: EnvioViewModel, onModelos: () -> Unit, onImportar: () -> Unit, onVoltar: () -> Unit,
 ) {
+    val whatsApp by envio.whatsApp.collectAsStateWithLifecycle()
+    // Relê os WhatsApp instalados sempre que a tela volta ao primeiro plano (a pessoa pode ter instalado um agora).
+    LifecycleResumeEffect(Unit) { envio.atualizarWhatsApp(); onPauseOrDispose { } }
+
     var semNavegador by remember { mutableStateOf(false) }
     var licencaAberta by remember { mutableStateOf(false) }
 
@@ -70,6 +86,19 @@ fun ConfiguracoesScreen(
         ) {
             Secao("Segurança", R.drawable.ic_shield_check) {
                 BlocoBloqueio(bloqueio, activity, biometria)
+            }
+
+            Secao("Mensagens", R.drawable.ic_message_circle) {
+                LinhaConfig(R.drawable.ic_file_text, "Modelos de mensagem", "Criar, editar e excluir os textos prontos do WhatsApp", onModelos)
+                BlocoWhatsApp(
+                    LinhaWhatsApp.de(whatsApp.instalados, whatsApp.preferido), escolhido = whatsApp.preferido != null,
+                    onEscolher = envio::trocarWhatsApp, onPerguntarDeNovo = envio::perguntarDeNovo,
+                )
+            }
+
+            Secao("Contatos", R.drawable.ic_users) {
+                LinhaConfig(R.drawable.ic_download, "Importar contatos do celular", "Traz nome, celular e aniversário da agenda; não duplica", onImportar)
+                LinhaConfig(R.drawable.ic_users, "Exportar clientes (CSV, JSON ou Excel): em breve", "Ainda não disponível", onClick = null)
             }
 
             Secao("Atualização", R.drawable.ic_download) {
@@ -109,6 +138,43 @@ fun ConfiguracoesScreen(
     }
 
     if (licencaAberta) LicencaDialog(onFechar = { licencaAberta = false })
+    EnvioDialogos(envio)
+}
+
+/** Linha de configuração com ícone, título e explicação; alvo de 48 dp. [onClick] nulo = desabilitada ("em breve"). */
+@Composable
+private fun LinhaConfig(icone: Int, titulo: String, detalhe: String, onClick: (() -> Unit)?) {
+    val habilitada = onClick != null
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.TouchMin)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.semantics { disabled() })
+            .padding(vertical = Dimens.Space2),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space3),
+    ) {
+        ZIcon(icone, null, tint = if (habilitada) Action else TextMuted)
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = MaterialTheme.typography.titleMedium, color = if (habilitada) TextPrimary else TextMuted)
+            Text(detalhe, style = MaterialTheme.typography.bodySmall, color = if (habilitada) TextSecondary else TextMuted)
+        }
+    }
+}
+
+/** "WhatsApp padrão": mostra a escolha atual; com os dois instalados, deixa trocar ou voltar a perguntar. */
+@Composable
+private fun BlocoWhatsApp(linha: LinhaWhatsApp, escolhido: Boolean, onEscolher: () -> Unit, onPerguntarDeNovo: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = Dimens.Space2), verticalArrangement = Arrangement.spacedBy(Dimens.Space2)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space3)) {
+            ZIcon(R.drawable.ic_message_circle, null, tint = Action)
+            Text("WhatsApp padrão", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+        }
+        Text(linha.texto, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        if (linha.podeEscolher) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space3), modifier = Modifier.fillMaxWidth()) {
+                BotaoContorno(if (escolhido) "Trocar" else "Escolher", onEscolher, Modifier.weight(1f))
+                if (linha.podePerguntarDeNovo) BotaoContorno("Perguntar de novo", onPerguntarDeNovo, Modifier.weight(1f))
+            }
+        }
+    }
 }
 
 @Composable

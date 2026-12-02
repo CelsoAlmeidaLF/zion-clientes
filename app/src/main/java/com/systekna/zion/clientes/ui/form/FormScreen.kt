@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -158,9 +159,21 @@ fun FormScreen(vm: FormViewModel, envio: EnvioViewModel, onConcluir: () -> Unit,
                     Text("Guardar sem o ano", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                 }
             }
+            if (!editando) {
+                // Cadastro novo: depois de salvar no app, abre o app de Contatos já preenchido (quem grava é ele).
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = Dimens.TouchMin)
+                        .clickable(role = Role.Checkbox) { vm.alterarSalvarNosContatos(!s.salvarNosContatos) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = s.salvarNosContatos, onCheckedChange = null, modifier = Modifier.padding(horizontal = Dimens.Space2))
+                    Text("Salvar também nos contatos do celular", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                }
+            }
             BotaoAcao(if (s.salvando) "Salvando..." else "Salvar", vm::salvar, Modifier.fillMaxWidth(), enabled = !s.salvando)
             if (editando) {
                 BotaoContorno("Mensagem no WhatsApp", { mensagem = true }, Modifier.fillMaxWidth())
+                BotaoContorno("Salvar nos contatos do celular", vm::salvarNosContatosAgora, Modifier.fillMaxWidth(), icone = R.drawable.ic_user_plus)
             }
             if (editando) {
                 BotaoContorno("Excluir cliente", { confirmarExclusao = true }, Modifier.fillMaxWidth(), perigo = true)
@@ -180,6 +193,17 @@ fun FormScreen(vm: FormViewModel, envio: EnvioViewModel, onConcluir: () -> Unit,
         )
     }
     EnvioDialogos(envio)
+
+    s.avisoContatos?.let { aviso ->
+        AlertDialog(
+            onDismissRequest = vm::dispensarAvisoContatos,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            containerColor = Surface0,
+            title = { Text(if (s.salvoComAviso) "Cliente salvo" else "Contatos do celular", style = MaterialTheme.typography.titleLarge) },
+            text = { Text(if (s.salvoComAviso) "O cliente foi salvo no app, mas não deu para abrir os contatos. $aviso" else aviso, style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = { TextButton(onClick = vm::dispensarAvisoContatos, Modifier.heightIn(min = Dimens.TouchMin)) { Text("OK", color = Action, style = MaterialTheme.typography.labelLarge) } },
+        )
+    }
 
     if (confirmarExclusao) {
         ConfirmarExclusao(s.nome.ifBlank { "Este cliente" }, onConfirmar = { confirmarExclusao = false; vm.excluir() }, onCancelar = { confirmarExclusao = false })

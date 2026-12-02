@@ -63,6 +63,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onDestroy() {
         (application as ZionClientesApp).container.abridorWhatsApp.desvincular(this)
+        container.agenda.desvincular(this)
         super.onDestroy()
     }
 
@@ -79,6 +80,7 @@ class MainActivity : FragmentActivity() {
             Thread { runCatching { c.limparCompartilhar() } }.start()
         }
         c.abridorWhatsApp.vincular(this)
+        c.agenda.vincular(this)
         // FLAG_SECURE só com o PIN ligado: some do "recentes" e bloqueia captura/gravação. Sem PIN o usuário pode capturar.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.CREATED) {
@@ -104,11 +106,11 @@ class MainActivity : FragmentActivity() {
                     // SavedStateHandle ficam fora desta composição; só estados locais de tela (rolagem, diálogo aberto) recomeçam.
                     if (trancado) TelaDesbloqueio(bloqueioVm, this@MainActivity, c.biometria) else NavHost(nav, startDestination = "lista") {
                         composable("lista") {
-                            val vm = viewModel<ListaViewModel>(factory = viewModelFactory { initializer { ListaViewModel(c.listarClientes, c.excluirCliente) } })
+                            val vm = viewModel<ListaViewModel>(factory = viewModelFactory { initializer { ListaViewModel(c.listarClientes, c.excluirCliente, c.excluirClientes) } })
                             ListaScreen(
                                 vm, envio,
                                 onNovo = { nav.navigate("form") }, onEditar = { nav.navigate("form?id=$it") },
-                                onImportar = { nav.navigate("importar") }, onModelos = { nav.navigate("modelos") },
+                                onImportar = { nav.navigate("importar") },
                                 onAniversariantes = { nav.navigate("aniversariantes") },
                                 onFila = { nav.navigate("fila") { launchSingleTop = true } },
                                 onConfiguracoes = { nav.navigate("configuracoes") },
@@ -119,7 +121,7 @@ class MainActivity : FragmentActivity() {
                             arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null }),
                         ) { entry ->
                             val id = entry.arguments?.getString("id")
-                            val vm = viewModel<FormViewModel>(factory = viewModelFactory { initializer { FormViewModel(id, c.repositorio, c.salvarCliente, c.excluirCliente) } })
+                            val vm = viewModel<FormViewModel>(factory = viewModelFactory { initializer { FormViewModel(id, c.repositorio, c.salvarCliente, c.excluirCliente, c.agenda) } })
                             FormScreen(vm, envio, onConcluir = { nav.popBackStack() }, onVoltar = { nav.popBackStack() })
                         }
                         composable("modelos") {
@@ -136,7 +138,9 @@ class MainActivity : FragmentActivity() {
                         composable("configuracoes") {
                             ConfiguracoesScreen(
                                 versao = c.leitorVersao.ler(), bloqueio = bloqueioVm, activity = this@MainActivity, biometria = c.biometria,
-                                navegador = c.navegador, onVoltar = { nav.popBackStack() },
+                                navegador = c.navegador, envio = envio,
+                                onModelos = { nav.navigate("modelos") }, onImportar = { nav.navigate("importar") },
+                                onVoltar = { nav.popBackStack() },
                             )
                         }
                         composable("importar") {

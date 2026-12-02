@@ -27,6 +27,12 @@ class RepoFalso : ClienteRepository {
     override suspend fun inserir(cliente: Cliente) { dados.value = dados.value + cliente }
     override suspend fun atualizar(cliente: Cliente) { dados.value = dados.value.map { if (it.id == cliente.id) cliente else it } }
     override suspend fun excluir(id: String) { dados.value = dados.value.filterNot { it.id == id } }
+    override suspend fun excluirVarios(ids: Collection<String>): Int {
+        val alvo = ids.toSet()
+        val antes = dados.value.size
+        dados.value = dados.value.filterNot { it.id in alvo }
+        return antes - dados.value.size
+    }
     override suspend fun registrarUltimaMensagem(id: String, dataIso: String) {
         dados.value = dados.value.map { if (it.id == id) it.copy(ultimaMensagem = dataIso) else it }
     }

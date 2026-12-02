@@ -37,6 +37,7 @@ import com.systekna.zion.clientes.ui.theme.Brand
 import com.systekna.zion.clientes.ui.theme.DangerText
 import com.systekna.zion.clientes.ui.theme.Dimens
 import com.systekna.zion.clientes.ui.theme.RadiusMd
+import com.systekna.zion.clientes.ui.theme.TextMuted
 import com.systekna.zion.clientes.ui.theme.TextOnColor
 
 /** Ícone vetorial (VectorDrawable estilo Lucide) com tint por currentColor. */
@@ -90,13 +91,19 @@ fun BotaoAcao(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 
 /** Botão secundário com contorno. */
 @Composable
-fun BotaoContorno(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, perigo: Boolean = false) {
+fun BotaoContorno(
+    texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, perigo: Boolean = false,
+    enabled: Boolean = true, @DrawableRes icone: Int? = null,
+) {
     val cor = if (perigo) DangerText else Action
     OutlinedButton(
-        onClick = onClick, shape = RadiusMd, modifier = modifier.heightIn(min = 52.dp),
-        border = BorderStroke(1.5.dp, cor),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = cor),
-    ) { Text(texto, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
+        onClick = onClick, enabled = enabled, shape = RadiusMd, modifier = modifier.heightIn(min = 52.dp),
+        border = BorderStroke(1.5.dp, if (enabled) cor else TextMuted),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = cor, disabledContentColor = TextMuted),
+    ) {
+        if (icone != null) { ZIcon(icone, null); Box(Modifier.size(8.dp)) }
+        Text(texto, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
 }
 
 @Composable
@@ -105,3 +112,12 @@ fun EspacoVertical(h: Int) = Box(Modifier.height(h.dp))
 @Composable
 fun LinhaArranjo(content: @Composable () -> Unit) =
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.Space3), verticalAlignment = Alignment.CenterVertically) { content() }
+
+/** Botão de perigo cheio (confirmações destrutivas): vermelho do ZION com texto branco (AA). */
+@Composable
+fun BotaoPerigo(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = onClick, shape = RadiusMd, modifier = modifier.heightIn(min = Dimens.TouchMin),
+        colors = ButtonDefaults.buttonColors(containerColor = DangerText, contentColor = TextOnColor),
+    ) { Text(texto, style = MaterialTheme.typography.labelLarge) }
+}
