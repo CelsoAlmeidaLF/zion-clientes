@@ -392,4 +392,17 @@ class BloqueioPinTest {
         assertEquals("c2", fila.atualId); fila = fila.avancar(); assertEquals("c3", fila.atualId)
         assertNotNull(fila)
     }
+
+    @Test fun reboot_reancora_uma_vez_persistido_e_nao_regrava_a_cada_leitura() {
+        val m = Mundo().comPin()
+        repeat(5) { m.g.conferirPin(c("111222")) }
+        m.relogio.boot = 2; m.relogio.agora = 5
+        assertEquals(30_000L, m.g.esperaRestanteMs())
+        assertEquals(TentativasPin(5, 30_000, 5, 2), m.tentativas.ler()) // reancorado e gravado
+        m.relogio.avancar(10_000)
+        assertEquals(20_000L, m.g.esperaRestanteMs())
+        assertEquals("sem regravar a cada leitura", 5L, m.tentativas.ler().desdeMs)
+        // outro processo no mesmo boot continua a contagem
+        assertEquals(20_000L, GerenciarBloqueio(m.repo, m.servico, TentativasPreferencias(m.prefsTent), m.relogio, m.gate, m.bio, m.apagador).esperaRestanteMs())
+    }
 }

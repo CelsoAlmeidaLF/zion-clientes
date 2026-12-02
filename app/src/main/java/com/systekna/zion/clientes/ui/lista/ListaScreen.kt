@@ -107,6 +107,10 @@ fun ListaScreen(
     val hoje = remember { LocalDate.now() }
 
     // Resultado da exclusão em lote: "12 clientes excluídos" (o modo seleção já foi encerrado pelo ViewModel).
+    val erroExclusao by vm.erroExclusao.collectAsStateWithLifecycle()
+    LaunchedEffect(erroExclusao) {
+        erroExclusao?.let { snackbar.showSnackbar(it); vm.consumirErroExclusao() }
+    }
     LaunchedEffect(excluidos) {
         excluidos?.let { snackbar.showSnackbar(ExclusaoLote.resultado(it)); vm.consumirExcluidos() }
     }

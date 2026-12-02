@@ -81,6 +81,11 @@ class ListaViewModel(
 
     fun consumirExcluidos() { _excluidos.value = null }
 
+    private val _erroExclusao = MutableStateFlow<String?>(null)
+    /** Aviso quando a exclusão em lote falha (a seleção continua e nada foi removido). */
+    val erroExclusao: StateFlow<String?> = _erroExclusao
+    fun consumirErroExclusao() { _erroExclusao.value = null }
+
     /**
      * "Excluir selecionados": remove todos de uma vez (transação) e sai do modo seleção. Roda no escopo do ViewModel,
      * então girar a tela no meio não cancela. Se falhar, nada é removido (a transação desfaz) e a seleção continua.
@@ -90,7 +95,14 @@ class ListaViewModel(
         val caso = excluirVarios ?: return
         if (ids.isEmpty()) return
         viewModelScope.launch {
-            val n = runCatching { caso(ids) }.getOrNull() ?: return@launch
+            val n = try {
+                caso(ids)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _erroExclusao.value = "Não foi possível excluir. Nenhum cliente foi removido."
+                return@launch
+            }
             _excluidos.value = n
             sairSelecao()
         }

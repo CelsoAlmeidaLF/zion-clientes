@@ -144,6 +144,18 @@ object EsperaPin {
     }
 
     /**
+     * Se a espera pendente foi gravada em outro boot (ou o relógio andou para trás), devolve a mesma espera reancorada
+     * no boot e no instante atuais; senão null. Quem chama grava o resultado UMA vez: depois disso o boot confere e a
+     * espera volta a contar normalmente (sem isso ela ficaria inteira para sempre: QA-Z04-01). [desdeMs] é o início
+     * da contagem no boot atual: o instante da leitura (padrão) ou 0 (o relógio monotônico conta desde o boot).
+     */
+    fun reancorar(t: TentativasPin, agoraMs: Long, idBootAgora: Long, desdeMs: Long = agoraMs): TentativasPin? {
+        if (t.esperaMs <= 0) return null
+        if (t.idBoot == idBootAgora && agoraMs >= t.desdeMs) return null
+        return t.copy(esperaMs = t.esperaMs.coerceIn(0, TETO_MS), desdeMs = desdeMs, idBoot = idBootAgora)
+    }
+
+    /**
      * Quanto falta de espera. Mesmo boot: espera menos o tempo monotônico decorrido (mudar a data do aparelho não
      * adianta nada). Boot diferente (reinício) ou relógio que andou para trás: não dá para saber quanto passou, então
      * a espera recomeça inteira. Reiniciar o celular nunca encurta a espera. Sempre limitada ao teto de 30 min.

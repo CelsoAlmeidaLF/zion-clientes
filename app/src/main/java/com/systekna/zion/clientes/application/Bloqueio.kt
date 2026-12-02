@@ -102,7 +102,22 @@ class GerenciarBloqueio(
 ) {
     fun estado(): EstadoBloqueio = repositorio.ler().normalizado()
 
-    fun esperaRestanteMs(): Long = EsperaPin.restanteMs(tentativas.ler(), relogio.agoraMs(), relogio.idBoot())
+    fun esperaRestanteMs(): Long {
+        val agora = relogio.agoraMs()
+        return EsperaPin.restanteMs(lerTentativas(agora, relogio.idBoot()), agora, relogio.idBoot())
+    }
+
+    /**
+     * Lê as tentativas; se a espera veio de outro boot, reancora no atual e grava (uma vez só). Na leitura de exibição
+     * (a tela de bloqueio lê assim que abre) a espera recomeça inteira a partir de agora; ao conferir um PIN sem que
+     * ninguém tenha lido desde o boot, vale o tempo já decorrido desde o boot (o relógio monotônico começa nele).
+     */
+    private fun lerTentativas(agora: Long, idBoot: Long, desdeOBoot: Boolean = false): TentativasPin {
+        val t = tentativas.ler()
+        val nova = EsperaPin.reancorar(t, agora, idBoot, if (desdeOBoot) 0L else agora) ?: return t
+        tentativas.salvar(nova)
+        return nova
+    }
 
     fun disponibilidadeBiometria(): DisponibilidadeBiometria = biometria.disponibilidade()
 
@@ -114,7 +129,7 @@ class GerenciarBloqueio(
         try {
             val agora = relogio.agoraMs()
             val idBoot = relogio.idBoot()
-            val t = tentativas.ler()
+            val t = lerTentativas(agora, idBoot, desdeOBoot = true)
             val restante = EsperaPin.restanteMs(t, agora, idBoot)
             if (restante > 0) return ResultadoPin.Espera(restante)
             if (!estado().temPin) return ResultadoPin.SemPin

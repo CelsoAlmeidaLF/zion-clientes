@@ -86,7 +86,7 @@ Mesmo comportamento da ZION Agenda 0.5.0 (RN-41 a RN-46 em `../zion-agenda/REGRA
 Cliente: `id` (UUID em texto, estável), `nome`, `celular` (só dígitos nacionais), `aniversario` (ISO `AAAA-MM-DD` ou `--MM-DD` sem ano), `criadoEm` e `atualizadoEm` (ISO-8601 UTC), `ultimaMensagem` (data ISO, opcional). Modelos de mensagem: `id`, `titulo`, `corpo`, `criadoEm`, `atualizadoEm`, `imagem` (caminho opcional). Banco Room na versão 3 (migração 1 para 2 preserva os clientes e semeia os 3 modelos iniciais; 2 para 3 só acrescenta a coluna `imagem`).
 
 ## Instalar o APK
-`app/build/outputs/apk/debug/app-debug.apk` (depois de compilar). O de release assinado é `app/build/outputs/apk/release/zion-clientes-0.4.0.apk`. Com o celular em modo desenvolvedor e depurar USB:
+`app/build/outputs/apk/debug/app-debug.apk` (depois de compilar). O de release assinado gerado pelo Gradle é `app/build/outputs/apk/release/app-release.apk`; `zion-clientes-0.4.0.apk` é só o nome de publicação (uma cópia desse arquivo feita ao publicar), não sai do build. Com o celular em modo desenvolvedor e depurar USB:
 ```
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
