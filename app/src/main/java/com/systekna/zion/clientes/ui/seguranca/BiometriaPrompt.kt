@@ -54,5 +54,9 @@ fun pedirBiometria(
         }
         // onAuthenticationFailed (digital não reconhecida): o próprio prompt deixa tentar de novo.
     })
-    prompt.authenticate(info, crypto)
+    try {
+        prompt.authenticate(info, crypto)
+    } catch (_: Throwable) {
+        aoResultado(ResultadoBiometria.Erro("Biometria indisponível agora. Use o PIN."))
+    }
 }

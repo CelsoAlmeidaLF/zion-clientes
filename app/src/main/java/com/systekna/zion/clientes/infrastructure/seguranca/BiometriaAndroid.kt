@@ -36,8 +36,11 @@ class BiometriaAndroid(private val context: Context) : Biometria {
     override fun disponibilidade(): DisponibilidadeBiometria {
         // Android 8.0/8.1 (API 26-27) precisaria de USE_FINGERPRINT, que removemos do manifesto: só PIN nessas versões.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return DisponibilidadeBiometria.SEM_SENSOR
-        // Sem leitor físico de impressão digital (ex.: aparelhos só com reconhecimento de rosto): fica apenas PIN.
-        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)) return DisponibilidadeBiometria.SEM_SENSOR
+        val pm = context.packageManager
+        // Bloqueia aparelhos que possuem apenas sensor facial (sem leitor físico de impressão digital).
+        val temDigital = pm.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+        val temRosto = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pm.hasSystemFeature(PackageManager.FEATURE_FACE)
+        if (temRosto && !temDigital) return DisponibilidadeBiometria.SEM_SENSOR
         return when (BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)) {
             BiometricManager.BIOMETRIC_SUCCESS -> DisponibilidadeBiometria.DISPONIVEL
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> DisponibilidadeBiometria.NAO_CADASTRADA

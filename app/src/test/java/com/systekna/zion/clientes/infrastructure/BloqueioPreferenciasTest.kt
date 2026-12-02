@@ -42,9 +42,18 @@ class BloqueioPreferenciasTest {
 
     @Test fun grava_e_le_de_volta() {
         val r = BloqueioPreferencias(PrefsFalso())
-        val e = EstadoBloqueio(true, true, true, TempoBloqueio.APOS_15_MINUTOS)
+        val e = EstadoBloqueio(true, true, true, TempoBloqueio.APOS_15_MINUTOS, pinConfiguradoInicialmente = true)
         r.salvar(e)
         assertEquals(e, r.ler())
+    }
+
+    @Test fun preserva_pin_configurado_inicialmente_mesmo_apos_desligar() {
+        val r = BloqueioPreferencias(PrefsFalso())
+        val desligado = EstadoBloqueio(ativo = false, temPin = false, biometriaAtiva = false, pinConfiguradoInicialmente = true)
+        r.salvar(desligado)
+        val lido = r.ler()
+        assertEquals(desligado, lido)
+        assertEquals(false, lido.precisaConfigurarPin)
     }
 
     @Test fun valores_incoerentes_ou_tempo_invalido_voltam_ao_seguro() {

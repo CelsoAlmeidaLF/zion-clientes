@@ -170,7 +170,7 @@ class GerenciarBloqueio(
             if (estado().temPin) return ResultadoDefinir.Falhou
             val r = gravarNovoPin(novo, confirmacao)
             if (r != ResultadoDefinir.Ok) return r
-            repositorio.salvar(estado().copy(ativo = true, temPin = true, biometriaAtiva = false))
+            repositorio.salvar(estado().copy(ativo = true, temPin = true, biometriaAtiva = false, pinConfiguradoInicialmente = true))
             tentativas.limpar()
             gate.reavaliar()
             return ResultadoDefinir.Ok
@@ -187,7 +187,7 @@ class GerenciarBloqueio(
             if (c !is ResultadoPin.Ok) return ResultadoDefinir.AtualRecusado(c)
             val r = gravarNovoPin(novo, confirmacao)
             if (r != ResultadoDefinir.Ok) return r
-            repositorio.salvar(estado().copy(ativo = true, temPin = true))
+            repositorio.salvar(estado().copy(ativo = true, temPin = true, pinConfiguradoInicialmente = true))
             gate.reavaliar()
             return ResultadoDefinir.Ok
         } finally {
@@ -201,7 +201,7 @@ class GerenciarBloqueio(
         if (c !is ResultadoPin.Ok) return c
         pin.removerPin()
         biometria.removerChave()
-        repositorio.salvar(estado().copy(ativo = false, temPin = false, biometriaAtiva = false))
+        repositorio.salvar(estado().copy(ativo = false, temPin = false, biometriaAtiva = false, pinConfiguradoInicialmente = true))
         tentativas.limpar()
         gate.reavaliar()
         return ResultadoPin.Ok

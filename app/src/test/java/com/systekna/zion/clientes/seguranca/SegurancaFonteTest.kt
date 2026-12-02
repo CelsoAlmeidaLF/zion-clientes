@@ -24,11 +24,13 @@ class SegurancaFonteTest {
         assertTrue(main.contains("else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)"))
     }
 
-    @Test fun o_app_so_e_composto_destrancado_e_a_fila_fica_fora_do_condicional() {
+    @Test fun o_app_so_e_composto_destrancado_e_apos_configurar_pin_e_a_fila_fica_fora_do_condicional() {
         val main = ler("ui/MainActivity.kt")
-        assertTrue(main.contains("if (trancado) TelaDesbloqueio(bloqueioVm, this@MainActivity, c.biometria) else NavHost("))
+        assertTrue(main.contains("configurandoInicial -> TelaConfigurarPinInicial(bloqueioVm, this@MainActivity, c.biometria)"))
+        assertTrue(main.contains("trancado -> TelaDesbloqueio(bloqueioVm, this@MainActivity, c.biometria)"))
+        assertTrue(main.contains("else -> NavHost("))
         // a fila (ViewModel da Activity) é criada ANTES do condicional: trancar não a descarta
-        assertTrue(main.indexOf("val envio = viewModel<EnvioViewModel>") < main.indexOf("if (trancado) TelaDesbloqueio"))
+        assertTrue(main.indexOf("val envio = viewModel<EnvioViewModel>") < main.indexOf("configurandoInicial -> TelaConfigurarPinInicial"))
         assertTrue(main.contains("class MainActivity : FragmentActivity()"))
         assertTrue(main.contains("if (!isChangingConfigurations) container.bloqueioGate.aoParar(SystemClock.elapsedRealtime())"))
     }
@@ -46,14 +48,20 @@ class SegurancaFonteTest {
         assertTrue("exige sensor físico de impressão digital", bio.contains("PackageManager.FEATURE_FINGERPRINT"))
     }
 
-    @Test fun tela_de_pin_usa_teclado_numerico_e_somente_digital_sem_reconhecimento_de_rosto() {
+    @Test fun pin_sempre_configurado_pelo_teclado_do_proprio_app_e_somente_digital_sem_rosto() {
+        val teclado = ler("ui/seguranca/TecladoPin.kt")
         val tela = ler("ui/seguranca/TelaDesbloqueio.kt")
+        val inicial = ler("ui/seguranca/TelaConfigurarPinInicial.kt")
         val bloco = ler("ui/seguranca/BlocoBloqueio.kt")
+        assertTrue(teclado.contains("R.drawable.ic_fingerprint") && teclado.contains("R.drawable.ic_delete"))
+        assertTrue(teclado.contains("R.drawable.ic_eye_off") && teclado.contains("R.drawable.ic_eye"))
         assertTrue(tela.contains("TecladoPin("))
-        assertTrue(tela.contains("R.drawable.ic_fingerprint") && tela.contains("R.drawable.ic_delete"))
-        assertTrue(tela.contains("R.drawable.ic_eye_off") && tela.contains("R.drawable.ic_eye"))
+        assertTrue(inicial.contains("TecladoPin("))
+        assertTrue(bloco.contains("TecladoPin("))
+        assertFalse("Configurações não deve usar teclado do sistema (CampoPin) para configurar/trocar/desligar PIN", bloco.contains("CampoPin("))
         assertFalse("sem menção a digital ou rosto na tela de bloqueio", tela.contains("digital ou rosto", ignoreCase = true))
         assertFalse("sem menção a digital ou rosto em Configurações", bloco.contains("digital ou rosto", ignoreCase = true))
+        assertFalse("sem menção a digital ou rosto na configuração inicial", inicial.contains("digital ou rosto", ignoreCase = true))
         for (n in listOf("ic_fingerprint", "ic_delete")) {
             val x = File("src/main/res/drawable/$n.xml").readText()
             assertTrue(n, x.contains("<vector") && x.contains("strokeWidth=\"2\"") && x.contains("strokeLineCap=\"round\""))
@@ -103,12 +111,15 @@ class SegurancaFonteTest {
         assertTrue(ler("infrastructure/seguranca/BiometriaAndroid.kt").contains("Build.VERSION.SDK_INT < Build.VERSION_CODES.P"))
     }
 
-    @Test fun o_aviso_de_tranca_de_tela_aparece_na_interface() {
+    @Test fun configuracao_de_pin_e_direta_sem_textos_explicativos_longos() {
         val bloco = ler("ui/seguranca/BlocoBloqueio.kt")
-        assertTrue(bloco.contains("Ele não cifra os dados dos clientes."))
-        assertTrue(bloco.contains("Esqueci o PIN") || ler("ui/seguranca/TelaDesbloqueio.kt").contains("Esqueci o PIN"))
-        assertTrue(bloco.contains("Não existe recuperação, nem pela Systekna"))
-        assertTrue("caixa Entendi obrigatória", bloco.contains("enabled = entendi"))
+        val inicial = ler("ui/seguranca/TelaConfigurarPinInicial.kt")
+        val tela = ler("ui/seguranca/TelaDesbloqueio.kt")
+        assertFalse("sem diálogo explicativo antes de ligar o PIN", bloco.contains("ExplicacaoPinDialog"))
+        assertFalse("sem textão de tranca de tela em Configurações", bloco.contains("Ele não cifra os dados"))
+        assertFalse("sem etapa de aviso longo no primeiro uso", inicial.contains("Ele não cifra os dados"))
+        assertTrue("oferece ativar biometria digital no primeiro uso", inicial.contains("Ativar biometria?") && inicial.contains("Usar impressão digital"))
+        assertTrue("Esqueci o PIN continua na tela de desbloqueio", tela.contains("Esqueci o PIN"))
     }
 
     @Test fun esqueci_o_pin_exige_ciencia_e_digitar_apagar_e_o_pin_fica_fora_do_room() {

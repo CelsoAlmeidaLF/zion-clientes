@@ -7,11 +7,15 @@ import androidx.fragment.app.FragmentActivity
 import android.view.WindowManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import com.systekna.zion.clientes.ui.seguranca.BloqueioViewModel
+import com.systekna.zion.clientes.ui.seguranca.TelaConfigurarPinInicial
 import com.systekna.zion.clientes.ui.seguranca.TelaDesbloqueio
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -95,16 +99,26 @@ class MainActivity : FragmentActivity() {
                 Surface(Modifier.fillMaxSize(), color = Surface1) {
                     val nav = rememberNavController()
                     val bloqueioVm = viewModel<BloqueioViewModel>(factory = viewModelFactory { initializer { BloqueioViewModel(c.gerenciarBloqueio, c.bloqueioGate) } })
+                    val estadoBloqueio by bloqueioVm.estado.collectAsState()
                     val trancado by bloqueioVm.bloqueado.collectAsState()
+                    // Primeiro uso (ou após apagar tudo): exige configurar o PIN pelo teclado do próprio app antes de entrar.
+                    // Permanece aberto até concluir também a oferta opcional de impressão digital.
+                    var configurandoInicial by remember { mutableStateOf(estadoBloqueio.precisaConfigurarPin) }
+                    if (estadoBloqueio.precisaConfigurarPin && !configurandoInicial) configurandoInicial = true
                     // Escopo da Activity: a fila de envio é única e sobrevive a rotação/segundo plano.
                     val envio = viewModel<EnvioViewModel>(factory = viewModelFactory {
                         initializer { EnvioViewModel(createSavedStateHandle(), c.listarModelos, c.repositorio, c.abrirMensagem, c.prepararImagem) }
                     })
-                    // Trancado: o NavHost SAI da composição. Não basta cobrir: os AlertDialog das telas são janelas próprias,
+                    // Primeiro uso ou trancado: o NavHost SAI da composição. Não basta cobrir: os AlertDialog das telas são janelas próprias,
                     // ficam por cima de qualquer overlay e mostrariam (e deixariam usar) dados com o app trancado.
                     // Nada se perde de importante: a pilha do NavController, os ViewModels (inclusive a fila de envio) e o
                     // SavedStateHandle ficam fora desta composição; só estados locais de tela (rolagem, diálogo aberto) recomeçam.
-                    if (trancado) TelaDesbloqueio(bloqueioVm, this@MainActivity, c.biometria) else NavHost(nav, startDestination = "lista") {
+                    when {
+                        configurandoInicial -> TelaConfigurarPinInicial(bloqueioVm, this@MainActivity, c.biometria) {
+                            configurandoInicial = false
+                        }
+                        trancado -> TelaDesbloqueio(bloqueioVm, this@MainActivity, c.biometria)
+                        else -> NavHost(nav, startDestination = "lista") {
                         composable("lista") {
                             val vm = viewModel<ListaViewModel>(factory = viewModelFactory { initializer { ListaViewModel(c.listarClientes, c.excluirCliente, c.excluirClientes) } })
                             ListaScreen(
@@ -138,7 +152,7 @@ class MainActivity : FragmentActivity() {
                         composable("configuracoes") {
                             ConfiguracoesScreen(
                                 versao = c.leitorVersao.ler(), bloqueio = bloqueioVm, activity = this@MainActivity, biometria = c.biometria,
-                                navegador = c.navegador, envio = envio, erros = c.registroErros,
+                                navegador = c.navegador, envio = envio,
                                 onModelos = { nav.navigate("modelos") }, onImportar = { nav.navigate("importar") },
                                 onVoltar = { nav.popBackStack() },
                             )
@@ -147,6 +161,7 @@ class MainActivity : FragmentActivity() {
                             val vm = viewModel<ImportarViewModel>(factory = viewModelFactory { initializer { ImportarViewModel(c.importarContatos) } })
                             ImportarScreen(vm, onVoltar = { nav.popBackStack() })
                         }
+                    }
                     }
                 }
             }

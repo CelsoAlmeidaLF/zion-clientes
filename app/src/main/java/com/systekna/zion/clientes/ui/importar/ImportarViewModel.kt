@@ -31,9 +31,11 @@ class ImportarViewModel(private val importarContatos: ImportarContatos) : ViewMo
         viewModelScope.launch {
             _estado.value = try {
                 ImportarEstado.Concluido(importarContatos())
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
             } catch (e: SecurityException) {
                 ImportarEstado.Negada(definitivo = true)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 ImportarEstado.Erro(e.message ?: "Falha ao importar os contatos")
             }
         }

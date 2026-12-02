@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,10 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
@@ -49,14 +43,12 @@ import com.systekna.zion.clientes.infrastructure.seguranca.BiometriaAndroid
 import com.systekna.zion.clientes.ui.seguranca.BlocoBloqueio
 import com.systekna.zion.clientes.ui.seguranca.BloqueioViewModel
 import com.systekna.zion.clientes.domain.PaginaAtualizacao
-import com.systekna.zion.clientes.domain.RegistroErros
 import com.systekna.zion.clientes.domain.SobreApp
 import com.systekna.zion.clientes.domain.VersaoApp
 import com.systekna.zion.clientes.ui.componentes.BotaoContorno
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
 import com.systekna.zion.clientes.ui.theme.BorderCard
-import com.systekna.zion.clientes.ui.theme.BorderDefault
 import com.systekna.zion.clientes.ui.theme.Brand
 import com.systekna.zion.clientes.ui.theme.DangerText
 import com.systekna.zion.clientes.ui.theme.Dimens
@@ -73,16 +65,13 @@ import com.systekna.zion.clientes.ui.theme.TextSecondary
 @Composable
 fun ConfiguracoesScreen(
     versao: VersaoApp, bloqueio: BloqueioViewModel, activity: FragmentActivity, biometria: BiometriaAndroid,
-    navegador: AbridorLink, envio: EnvioViewModel, erros: RegistroErros, onModelos: () -> Unit, onImportar: () -> Unit, onVoltar: () -> Unit,
+    navegador: AbridorLink, envio: EnvioViewModel, onModelos: () -> Unit, onImportar: () -> Unit, onVoltar: () -> Unit,
 ) {
     val whatsApp by envio.whatsApp.collectAsStateWithLifecycle()
     // Relê os WhatsApp instalados sempre que a tela volta ao primeiro plano (a pessoa pode ter instalado um agora).
     LifecycleResumeEffect(Unit) { envio.atualizarWhatsApp(); onPauseOrDispose { } }
 
     var semNavegador by remember { mutableStateOf(false) }
-    // Relatório da última falha registrada (null = sem registro). Lido uma vez ao abrir a tela.
-    var relatorioFalha by remember { mutableStateOf(erros.listar().firstOrNull()?.texto()) }
-    var falhaAberta by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         ZionAppBar("Configurações", "ZION", R.drawable.ic_arrow_left, onNavegar = onVoltar)
@@ -134,17 +123,10 @@ fun ConfiguracoesScreen(
                 Text(SobreApp.CREDITO, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                 Rotulo("Privacidade")
                 Text(SobreApp.PRIVACIDADE, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                relatorioFalha?.let { texto ->
-                    BlocoFalha(
-                        texto = texto, onVer = { falhaAberta = true },
-                        onApagar = { erros.apagarTudo(); relatorioFalha = null; falhaAberta = false },
-                    )
-                }
             }
         }
     }
 
-    relatorioFalha?.let { texto -> if (falhaAberta) FalhaDialog(texto, onFechar = { falhaAberta = false }) }
     EnvioDialogos(envio)
 }
 
@@ -201,54 +183,4 @@ private fun Secao(titulo: String, icone: Int, conteudo: @Composable () -> Unit) 
 @Composable
 private fun Rotulo(texto: String) {
     Text(texto, style = MaterialTheme.typography.labelLarge, color = TextPrimary, modifier = Modifier.padding(top = Dimens.Space2).semantics { heading() })
-}
-
-/**
- * "O app fechou da última vez": aparece em Sobre só quando existe um relatório de falha guardado. Sem internet e sem
- * envio: a pessoa vê, copia para mandar a quem dá o suporte (o texto não leva nome nem telefone de cliente) ou apaga.
- */
-@Composable
-private fun BlocoFalha(texto: String, onVer: () -> Unit, onApagar: () -> Unit) {
-    val contexto = LocalContext.current
-    var copiado by remember { mutableStateOf<Boolean?>(null) }
-    Rotulo("O app fechou da última vez")
-    Text(
-        "Se o ZION Clientes fechou sozinho, o app guardou aqui o registro técnico do erro. Ele não leva nomes nem telefones " +
-            "de clientes e não foi enviado a ninguém. Se quiser ajuda, copie e mande a quem faz o suporte.",
-        style = MaterialTheme.typography.bodyMedium, color = TextSecondary,
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space3), modifier = Modifier.fillMaxWidth()) {
-        BotaoContorno("Ver detalhes", onVer, Modifier.weight(1f))
-        BotaoContorno("Copiar", { copiado = copiarParaAreaDeTransferencia(contexto, texto) }, Modifier.weight(1f))
-        BotaoContorno("Apagar", onApagar, Modifier.weight(1f))
-    }
-    when (copiado) {
-        true -> Text("Copiado. Cole numa conversa para enviar.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-        false -> Text("Não consegui copiar. Use Ver detalhes e copie o texto de lá.", style = MaterialTheme.typography.bodySmall, color = DangerText)
-        null -> Unit
-    }
-}
-
-private fun copiarParaAreaDeTransferencia(contexto: Context, texto: String): Boolean = try {
-    val gerente = contexto.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    gerente.setPrimaryClip(ClipData.newPlainText("Registro de falha do ZION Clientes", texto))
-    true
-} catch (_: RuntimeException) {
-    false
-}
-
-@Composable
-private fun FalhaDialog(texto: String, onFechar: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onFechar,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-        containerColor = Surface0,
-        title = { Text("Registro da falha", style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).border(1.dp, BorderDefault, RadiusLg).padding(Dimens.Space3)) {
-                Text(texto, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
-            }
-        },
-        confirmButton = { TextButton(onClick = onFechar, Modifier.heightIn(min = Dimens.TouchMin)) { Text("Fechar", style = MaterialTheme.typography.labelLarge) } },
-    )
 }

@@ -44,10 +44,19 @@ data class EstadoBloqueio(
     val temPin: Boolean = false,
     val biometriaAtiva: Boolean = false,
     val tempoBloqueio: TempoBloqueio = TempoBloqueio.PADRAO,
+    /** true depois que o usuário configurou o PIN pela primeira vez (ou já tinha PIN ativo). */
+    val pinConfiguradoInicialmente: Boolean = false,
 ) {
+    /** true no primeiro uso do app (ou após apagar todos os dados): exige configurar o PIN antes de usar. */
+    val precisaConfigurarPin: Boolean get() = !pinConfiguradoInicialmente && !temPin
+
     fun normalizado(): EstadoBloqueio {
         val ativoValido = ativo && temPin
-        return copy(ativo = ativoValido, biometriaAtiva = biometriaAtiva && ativoValido)
+        return copy(
+            ativo = ativoValido,
+            biometriaAtiva = biometriaAtiva && ativoValido,
+            pinConfiguradoInicialmente = pinConfiguradoInicialmente || ativoValido,
+        )
     }
 
     companion object { val DESLIGADO = EstadoBloqueio() }

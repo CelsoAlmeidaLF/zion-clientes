@@ -19,6 +19,7 @@ class BloqueioPreferencias(private val prefs: SharedPreferences) : BloqueioRepos
         temPin = prefs.getBoolean(TEM_PIN, false),
         biometriaAtiva = prefs.getBoolean(BIOMETRIA, false),
         tempoBloqueio = TempoBloqueio.deNome(prefs.getString(TEMPO, null)),
+        pinConfiguradoInicialmente = prefs.getBoolean(PIN_CONFIGURADO, false),
     ).normalizado()
 
     override fun salvar(estado: EstadoBloqueio) {
@@ -26,6 +27,7 @@ class BloqueioPreferencias(private val prefs: SharedPreferences) : BloqueioRepos
         prefs.edit()
             .putBoolean(ATIVO, e.ativo).putBoolean(TEM_PIN, e.temPin).putBoolean(BIOMETRIA, e.biometriaAtiva)
             .putString(TEMPO, e.tempoBloqueio.name)
+            .putBoolean(PIN_CONFIGURADO, e.pinConfiguradoInicialmente)
             .apply()
     }
 
@@ -35,5 +37,6 @@ class BloqueioPreferencias(private val prefs: SharedPreferences) : BloqueioRepos
         private const val TEM_PIN = "tem_pin"
         private const val BIOMETRIA = "biometria_ativa"
         private const val TEMPO = "tempo_bloqueio"
+        private const val PIN_CONFIGURADO = "pin_configurado"
     }
 }

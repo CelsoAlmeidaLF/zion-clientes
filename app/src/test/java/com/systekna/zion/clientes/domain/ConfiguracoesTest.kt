@@ -22,10 +22,10 @@ class ConfiguracoesTest {
         assertEquals("Versão 1.12.3 (código 120)", VersaoApp("1.12.3", 120L).texto())
     }
 
-    @Test fun versao_do_build_e_0_4_1_codigo_5() {
+    @Test fun versao_do_build_e_0_4_2_codigo_6() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 5"))
-        assertTrue(gradle.contains("versionName = \"0.4.1\""))
+        assertTrue(gradle.contains("versionCode = 6"))
+        assertTrue(gradle.contains("versionName = \"0.4.2\""))
     }
 
     // --- página de atualização
@@ -67,6 +67,7 @@ class ConfiguracoesTest {
         assertFalse(tela.contains("Novidades da versão"))
         assertFalse(tela.contains("Licença da fonte"))
         assertFalse(tela.contains("Ver licença (OFL)"))
+        assertFalse(tela.contains("O app fechou da última vez"))
     }
 
     @Test fun texto_da_licenca_embarcado_e_igual_ao_do_projeto_e_e_a_ofl() {
@@ -76,11 +77,20 @@ class ConfiguracoesTest {
     }
 
     // --- bloqueio: padrões seguros
-    @Test fun estado_padrao_e_tudo_desligado() {
+    @Test fun estado_padrao_exige_configurar_pin_no_primeiro_uso() {
         val e = EstadoBloqueio()
         assertFalse(e.ativo); assertFalse(e.temPin); assertFalse(e.biometriaAtiva)
+        assertFalse(e.pinConfiguradoInicialmente)
+        assertTrue("primeiro uso deve exigir configuração inicial do PIN", e.precisaConfigurarPin)
         assertEquals(TempoBloqueio.PADRAO, e.tempoBloqueio)
         assertEquals(e, EstadoBloqueio.DESLIGADO)
+
+        val comPin = EstadoBloqueio(ativo = true, temPin = true).normalizado()
+        assertTrue(comPin.pinConfiguradoInicialmente)
+        assertFalse(comPin.precisaConfigurarPin)
+
+        val desligadoDepois = EstadoBloqueio(ativo = false, temPin = false, pinConfiguradoInicialmente = true).normalizado()
+        assertFalse("após configurar e desligar conscientemente, não reabre onboarding", desligadoDepois.precisaConfigurarPin)
     }
 
     @Test fun bloqueio_ativo_sem_pin_e_normalizado_para_desligado() {
@@ -90,7 +100,7 @@ class ConfiguracoesTest {
 
     @Test fun biometria_sem_bloqueio_ativo_e_descartada_e_estado_valido_e_preservado() {
         assertFalse(EstadoBloqueio(ativo = false, temPin = true, biometriaAtiva = true).normalizado().biometriaAtiva)
-        val ok = EstadoBloqueio(true, true, true, TempoBloqueio.APOS_1_MINUTO)
+        val ok = EstadoBloqueio(true, true, true, TempoBloqueio.APOS_1_MINUTO, pinConfiguradoInicialmente = true)
         assertEquals(ok, ok.normalizado())
     }
 
