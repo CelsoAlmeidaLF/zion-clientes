@@ -2,7 +2,6 @@ package com.systekna.zion.clientes.domain
 
 import com.systekna.zion.clientes.application.BloqueioGatePadrao
 import com.systekna.zion.clientes.application.LerEstadoBloqueio
-import com.systekna.zion.clientes.application.ServicoPinNaoImplementado
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,7 +75,7 @@ class ConfiguracoesTest {
     @Test fun estado_padrao_e_tudo_desligado() {
         val e = EstadoBloqueio()
         assertFalse(e.ativo); assertFalse(e.temPin); assertFalse(e.biometriaAtiva)
-        assertEquals(TempoBloqueio.IMEDIATO, e.tempoBloqueio)
+        assertEquals(TempoBloqueio.PADRAO, e.tempoBloqueio)
         assertEquals(e, EstadoBloqueio.DESLIGADO)
     }
 
@@ -91,9 +90,11 @@ class ConfiguracoesTest {
         assertEquals(ok, ok.normalizado())
     }
 
-    @Test fun tempo_desconhecido_ou_nulo_cai_em_imediato() {
-        assertEquals(TempoBloqueio.IMEDIATO, TempoBloqueio.deNome(null))
-        assertEquals(TempoBloqueio.IMEDIATO, TempoBloqueio.deNome("lixo"))
+    @Test fun tempo_desconhecido_ou_nulo_cai_no_padrao_de_1_minuto() {
+        assertEquals(TempoBloqueio.APOS_1_MINUTO, TempoBloqueio.PADRAO)
+        assertEquals(TempoBloqueio.PADRAO, TempoBloqueio.deNome(null))
+        assertEquals(TempoBloqueio.PADRAO, TempoBloqueio.deNome("lixo"))
+        assertEquals(TempoBloqueio.PADRAO, TempoBloqueio.deNome("IMEDIATO")) // opção removida na 0.4.0
         assertEquals(TempoBloqueio.APOS_5_MINUTOS, TempoBloqueio.deNome("APOS_5_MINUTOS"))
         assertEquals(300L, TempoBloqueio.APOS_5_MINUTOS.segundos)
     }
@@ -109,14 +110,6 @@ class ConfiguracoesTest {
         val gate = BloqueioGatePadrao(RepoFalso(EstadoBloqueio(ativo = true, temPin = false)))
         gate.aoIniciar(0)
         assertFalse(gate.bloqueado.value)
-    }
-
-    @Test fun servico_de_pin_reservado_nao_grava_nem_confere_nada() {
-        val s = ServicoPinNaoImplementado()
-        assertFalse(s.definirPin("1234".toCharArray()))
-        assertFalse(s.verificarPin("1234".toCharArray()))
-        assertFalse(s.biometriaDisponivel())
-        s.removerPin() // não pode lançar
     }
 
     @Test fun ler_estado_devolve_normalizado() {

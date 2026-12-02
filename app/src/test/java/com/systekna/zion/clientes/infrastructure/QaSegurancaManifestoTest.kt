@@ -15,9 +15,11 @@ class QaSegurancaManifestoTest {
     private val paths = File("src/main/res/xml/compartilhar_paths.xml").readText()
     private val semComentarios = { s: String -> s.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "") }
 
-    @Test fun unica_permissao_e_read_contacts_sem_internet_nem_midia() {
-        val perms = Regex("""<uses-permission[^>]*android:name="([^"]+)"""").findAll(semComentarios(manifest)).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("android.permission.READ_CONTACTS"), perms)
+    @Test fun permissoes_sao_so_read_contacts_e_use_biometric_sem_internet_nem_midia() {
+        // tools:node="remove" tira a permissão do APK final (a biblioteca de biometria traria USE_FINGERPRINT): não conta.
+        val perms = Regex("""<uses-permission[^>]*android:name="([^"]+)"[^>]*>""").findAll(semComentarios(manifest))
+            .filter { !it.value.contains("""tools:node="remove"""") }.map { it.groupValues[1] }.toList()
+        assertEquals(listOf("android.permission.READ_CONTACTS", "android.permission.USE_BIOMETRIC"), perms)
     }
 
     @Test fun file_provider_nao_exportado_com_grant_e_um_unico_provider() {

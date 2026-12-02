@@ -32,7 +32,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.domain.AbridorLink
-import com.systekna.zion.clientes.domain.EstadoBloqueio
+import androidx.fragment.app.FragmentActivity
+import com.systekna.zion.clientes.infrastructure.seguranca.BiometriaAndroid
+import com.systekna.zion.clientes.ui.seguranca.BlocoBloqueio
+import com.systekna.zion.clientes.ui.seguranca.BloqueioViewModel
 import com.systekna.zion.clientes.domain.PaginaAtualizacao
 import com.systekna.zion.clientes.domain.SobreApp
 import com.systekna.zion.clientes.domain.VersaoApp
@@ -50,12 +53,12 @@ import com.systekna.zion.clientes.ui.theme.Surface2
 import com.systekna.zion.clientes.ui.theme.TextPrimary
 import com.systekna.zion.clientes.ui.theme.TextSecondary
 
-/** Rótulo do bloco reservado (também usado pelo Pedro ao habilitá-lo na parte 2). */
-const val ROTULO_BLOQUEIO = "Bloqueio do app (PIN e biometria)"
-
 /** Tela Configurações: seções Segurança, Atualização e Sobre. */
 @Composable
-fun ConfiguracoesScreen(versao: VersaoApp, estadoBloqueio: EstadoBloqueio, navegador: AbridorLink, onVoltar: () -> Unit) {
+fun ConfiguracoesScreen(
+    versao: VersaoApp, bloqueio: BloqueioViewModel, activity: FragmentActivity, biometria: BiometriaAndroid,
+    navegador: AbridorLink, onVoltar: () -> Unit,
+) {
     var semNavegador by remember { mutableStateOf(false) }
     var licencaAberta by remember { mutableStateOf(false) }
 
@@ -66,7 +69,7 @@ fun ConfiguracoesScreen(versao: VersaoApp, estadoBloqueio: EstadoBloqueio, naveg
             verticalArrangement = Arrangement.spacedBy(Dimens.Space5),
         ) {
             Secao("Segurança", R.drawable.ic_shield_check) {
-                BlocoBloqueioReservado(estadoBloqueio)
+                BlocoBloqueio(bloqueio, activity, biometria)
             }
 
             Secao("Atualização", R.drawable.ic_download) {
@@ -106,30 +109,6 @@ fun ConfiguracoesScreen(versao: VersaoApp, estadoBloqueio: EstadoBloqueio, naveg
     }
 
     if (licencaAberta) LicencaDialog(onFechar = { licencaAberta = false })
-}
-
-/**
- * Ponto de extensão visual do Pedro: bloco desabilitado do bloqueio por PIN/biometria.
- * PEDRO: ao implementar, trocar "Em breve" por controles reais (ativar, definir/alterar PIN, biometria, tempo) ligados a
- * [EstadoBloqueio], [com.systekna.zion.clientes.domain.ServicoPin] e [com.systekna.zion.clientes.domain.BloqueioRepositorio].
- */
-@Composable
-private fun BlocoBloqueioReservado(estado: EstadoBloqueio) {
-    val resumo = if (estado.ativo) "Ativo" else "Desligado"
-    Row(
-        Modifier.fillMaxWidth().background(Surface2, RadiusLg).heightIn(min = Dimens.TouchMin * 2).padding(Dimens.Space4)
-            .semantics(mergeDescendants = true) {
-                disabled()
-                stateDescription = "Indisponível nesta versão. $resumo"
-            },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space3),
-    ) {
-        ZIcon(R.drawable.ic_lock, null, tint = TextSecondary)
-        Column(Modifier.weight(1f)) {
-            Text(ROTULO_BLOQUEIO, style = MaterialTheme.typography.titleMedium, color = TextSecondary)
-            Text("Em breve. $resumo.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-        }
-    }
 }
 
 @Composable

@@ -4,7 +4,13 @@ import android.app.Application
 import com.systekna.zion.clientes.application.AbrirMensagem
 import com.systekna.zion.clientes.application.BloqueioGatePadrao
 import com.systekna.zion.clientes.application.LerEstadoBloqueio
-import com.systekna.zion.clientes.application.ServicoPinNaoImplementado
+import com.systekna.zion.clientes.application.GerenciarBloqueio
+import com.systekna.zion.clientes.infrastructure.seguranca.ApagadorAndroid
+import com.systekna.zion.clientes.infrastructure.seguranca.BiometriaAndroid
+import com.systekna.zion.clientes.infrastructure.seguranca.RelogioAndroid
+import com.systekna.zion.clientes.infrastructure.seguranca.SeladorKeystore
+import com.systekna.zion.clientes.infrastructure.seguranca.TentativasPreferencias
+import com.systekna.zion.clientes.infrastructure.seguranca.VerificadorPin
 import com.systekna.zion.clientes.domain.AbridorLink
 import com.systekna.zion.clientes.domain.BloqueioGate
 import com.systekna.zion.clientes.domain.BloqueioRepositorio
@@ -61,10 +67,14 @@ class ZionClientesApp : Application() {
         val excluirCliente = ExcluirCliente(repositorio)
         val importarContatos = ImportarContatos(fonteContatos, repositorio)
 
-        // Configurações (0.4.0). Bloqueio por PIN/biometria: estrutura pronta, implementação do Pedro na parte 2.
+        // Configurações (0.4.0). Bloqueio por PIN e biometria: tudo fora do Room e de qualquer exportação.
         val bloqueioRepositorio: BloqueioRepositorio = BloqueioPreferencias(app)
         val bloqueioGate: BloqueioGate = BloqueioGatePadrao(bloqueioRepositorio)
-        val servicoPin: ServicoPin = ServicoPinNaoImplementado()
+        val servicoPin: ServicoPin = VerificadorPin(app, SeladorKeystore())
+        val biometria = BiometriaAndroid(app)
+        val gerenciarBloqueio = GerenciarBloqueio(
+            bloqueioRepositorio, servicoPin, TentativasPreferencias(app), RelogioAndroid(app), bloqueioGate, biometria, ApagadorAndroid(app),
+        )
         val lerEstadoBloqueio = LerEstadoBloqueio(bloqueioRepositorio)
         val navegador: AbridorLink = NavegadorAndroid(app)
         val leitorVersao: LeitorVersao = LeitorVersaoAndroid(app)

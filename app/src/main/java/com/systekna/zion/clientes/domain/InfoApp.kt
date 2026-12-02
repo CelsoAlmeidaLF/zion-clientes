@@ -29,7 +29,7 @@ object SobreApp {
         "Você confere e toca em Enviar: o app nunca envia nada sozinho."
     const val CREDITO = "Feito pela Systekna para o ZION"
     const val PRIVACIDADE = "Seus dados ficam só neste celular. O app não tem internet, não pede conta e não rastreia você. " +
-        "A única permissão é a de contatos, usada para importar a agenda."
+        "As permissões são a de contatos, usada para importar a agenda, e a de biometria, só para o atalho opcional do PIN."
     const val FONTE = "Fonte Nunito Sans, licença SIL Open Font License 1.1."
 
     /** Versão a que [NOVIDADES] se refere; um teste confere com o versionName do build. */
@@ -38,6 +38,8 @@ object SobreApp {
         "Nova tela Configurações, no ícone de engrenagem da lista.",
         "Atualização: veja a versão instalada e procure uma nova na página de download.",
         "Sobre o app: privacidade, licença da fonte e novidades.",
-        "Preparado para o bloqueio por PIN e biometria, que chega na próxima versão.",
+        "PIN de acesso (6 números) e biometria como atalho, em Configurações: o app abre trancado e tranca de novo depois do tempo que você escolher.",
+        "O PIN só tranca a tela: ele não cifra os dados. Esqueceu o PIN? Não há recuperação; só apagando os dados do app.",
+        "Com o PIN ligado, o conteúdo some dos apps recentes e as capturas de tela ficam bloqueadas.",
     )
 }

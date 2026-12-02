@@ -2,8 +2,17 @@ package com.systekna.zion.clientes.ui
 
 import android.os.Bundle
 import android.os.SystemClock
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.fragment.app.FragmentActivity
+import android.view.WindowManager
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
+import com.systekna.zion.clientes.ui.seguranca.BloqueioViewModel
+import com.systekna.zion.clientes.ui.seguranca.TelaDesbloqueio
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,17 +46,18 @@ import com.systekna.zion.clientes.ui.theme.Brand
 import com.systekna.zion.clientes.ui.theme.Surface1
 import com.systekna.zion.clientes.ui.theme.ZionTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val container get() = (application as ZionClientesApp).container
 
-    // Portão do bloqueio por PIN/biometria (PEDRO, parte 2): hoje não bloqueia nada. Relógio monotônico de propósito.
+    // Portão do bloqueio por PIN/biometria. Relógio monotônico de propósito (imune a mudar data e hora).
     override fun onStart() {
         super.onStart()
         container.bloqueioGate.aoIniciar(SystemClock.elapsedRealtime())
     }
 
     override fun onStop() {
-        container.bloqueioGate.aoParar(SystemClock.elapsedRealtime())
+        // Girar a tela recria a Activity e NÃO conta como sair do app.
+        if (!isChangingConfigurations) container.bloqueioGate.aoParar(SystemClock.elapsedRealtime())
         super.onStop()
     }
 
@@ -69,15 +79,30 @@ class MainActivity : ComponentActivity() {
             Thread { runCatching { c.limparCompartilhar() } }.start()
         }
         c.abridorWhatsApp.vincular(this)
+        // FLAG_SECURE só com o PIN ligado: some do "recentes" e bloqueia captura/gravação. Sem PIN o usuário pode capturar.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.CREATED) {
+                c.bloqueioGate.bloqueioAtivo.collect { ativo ->
+                    if (ativo) window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+        }
         setContent {
             ZionTheme {
                 Surface(Modifier.fillMaxSize(), color = Surface1) {
                     val nav = rememberNavController()
+                    val bloqueioVm = viewModel<BloqueioViewModel>(factory = viewModelFactory { initializer { BloqueioViewModel(c.gerenciarBloqueio, c.bloqueioGate) } })
+                    val trancado by bloqueioVm.bloqueado.collectAsState()
                     // Escopo da Activity: a fila de envio é única e sobrevive a rotação/segundo plano.
                     val envio = viewModel<EnvioViewModel>(factory = viewModelFactory {
                         initializer { EnvioViewModel(createSavedStateHandle(), c.listarModelos, c.repositorio, c.abrirMensagem, c.prepararImagem) }
                     })
-                    NavHost(nav, startDestination = "lista") {
+                    // Trancado: o NavHost SAI da composição. Não basta cobrir: os AlertDialog das telas são janelas próprias,
+                    // ficam por cima de qualquer overlay e mostrariam (e deixariam usar) dados com o app trancado.
+                    // Nada se perde de importante: a pilha do NavController, os ViewModels (inclusive a fila de envio) e o
+                    // SavedStateHandle ficam fora desta composição; só estados locais de tela (rolagem, diálogo aberto) recomeçam.
+                    if (trancado) TelaDesbloqueio(bloqueioVm, this@MainActivity, c.biometria) else NavHost(nav, startDestination = "lista") {
                         composable("lista") {
                             val vm = viewModel<ListaViewModel>(factory = viewModelFactory { initializer { ListaViewModel(c.listarClientes, c.excluirCliente) } })
                             ListaScreen(
@@ -110,8 +135,8 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("configuracoes") {
                             ConfiguracoesScreen(
-                                versao = c.leitorVersao.ler(), estadoBloqueio = c.lerEstadoBloqueio(), navegador = c.navegador,
-                                onVoltar = { nav.popBackStack() },
+                                versao = c.leitorVersao.ler(), bloqueio = bloqueioVm, activity = this@MainActivity, biometria = c.biometria,
+                                navegador = c.navegador, onVoltar = { nav.popBackStack() },
                             )
                         }
                         composable("importar") {

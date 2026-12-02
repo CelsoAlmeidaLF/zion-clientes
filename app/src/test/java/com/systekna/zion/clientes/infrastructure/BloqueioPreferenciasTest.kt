@@ -42,7 +42,7 @@ class BloqueioPreferenciasTest {
 
     @Test fun grava_e_le_de_volta() {
         val r = BloqueioPreferencias(PrefsFalso())
-        val e = EstadoBloqueio(true, true, true, TempoBloqueio.APOS_30_SEGUNDOS)
+        val e = EstadoBloqueio(true, true, true, TempoBloqueio.APOS_15_MINUTOS)
         r.salvar(e)
         assertEquals(e, r.ler())
     }
