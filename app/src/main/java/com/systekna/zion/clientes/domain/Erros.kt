@@ -79,33 +79,61 @@ data class SituacaoAparelho(
 /** Remove de uma mensagem de exceção o que possa ser dado pessoal. Tudo é feito para errar pelo lado de mascarar. */
 object FiltroPrivacidade {
     const val MAX_MENSAGEM = 200
+    /** Entrada acima disso é cortada ANTES dos regex (limita custo e profundidade de pilha do regex). */
+    private const val MAX_ENTRADA = 800
 
     private val conteudoValores = Regex("ContentValues", RegexOption.IGNORE_CASE)
     private val email = Regex("""[^\s@'"]+@[^\s@'"]+""")
     private val aspas = Regex("""'[^']*'|"[^"]*"""")
-    // Campo nomeado seguido do valor (que pode ter espaços): nome=Joao Silva, celular: 11..., texto=Oi tudo bem
+    private const val VALOR = """\w+\([^)]*\)|[^,;)\]}]+"""
+    // Campo nomeado seguido do valor (que pode ter espaços ou ser um objeto Nome(a=1, b=2)). A chave pode ter
+    // prefixo/sufixo (primeiro_nome, nome_cliente, titulo, senha, password, e-mail, nomeCliente).
     private val campo = Regex(
-        """\b(nome|name|display_name|celular|telefone|phone|number|numero|aniversario|birthday|start_date|corpo|texto|text|body|mensagem|pin)\s*[=:]\s*[^,;)\]}]+""",
+        """\b\w*(?:nome|name|display_name|celular|telefone|phone|number|numero|aniversario|birthday|start_date|""" +
+            """corpo|texto|text|body|mensagem|message|titulo|title|senha|password|passwd|e-?mail|mail)\w*\s*[=:]\s*($VALOR)""",
         RegexOption.IGNORE_CASE,
     )
-    // Sequência com dígitos e separadores comuns de telefone/data; só mascara se tiver 8 ou mais dígitos.
-    private val numeros = Regex("""\+?\d[\d ().\-/]*\d|\d""")
-    // SQLiteConstraintException & cia: o SQLite pode listar valores ("... values ..."); fica só o início da frase.
+    // pin só com limite de palavra/underscore, para não pegar "mapping", "shipping".
+    private val campoPin = Regex("""\b(?:\w+_)*pin(?:_\w+)*\s*[=:]\s*($VALOR)""", RegexOption.IGNORE_CASE)
+    // Dígitos separados por até 3 caracteres que não sejam letra nem dígito (espaço, vírgula, ponto e vírgula, underscore,
+    // ponto médio, zero-width...). Só mascara se o total tiver 8 ou mais dígitos.
+    private val numeros = Regex("""\+?\d(?:[^\p{L}\d]{0,3}\d)*""")
     private val valoresSql = Regex("""\s*\bvalues?\b.*$""", RegexOption.IGNORE_CASE)
+    // Caminhos e URIs (content://..., file:///..., /data/user/0/...): o nome do arquivo pode ter nome de pessoa.
+    private val caminho = Regex("""[a-z][a-z0-9+.\-]*://\S+|(?<![\w.])/(?:[\w.\-@%+~]+/)+[\w.\-@%+~]*""", RegexOption.IGNORE_CASE)
 
-    /** [tipo] = nome completo da classe da exceção (exceções do SQLite têm a mensagem reduzida ao motivo). */
+    /** Fica só o nome do campo: "primeiro_nome=Maria Silva" -> "primeiro_nome=[omitido]". */
+    private fun omitirValor(m: MatchResult): String =
+        m.value.substring(0, m.groups[1]!!.range.first - m.range.first).trimEnd().trimEnd('=', ':').trimEnd() + "=[omitido]"
+
+    private fun ehSqlite(tipo: String) = tipo.contains("SQLite", ignoreCase = true)
+    private fun ehEntradaSaidaOuSeguranca(tipo: String) = tipo.endsWith("IOException") || tipo.endsWith("FileNotFoundException") ||
+        tipo.endsWith("SecurityException") || tipo.contains("GeneralSecurity") || tipo.endsWith("InvalidKeyException")
+
+    /**
+     * Privacidade em camadas (a primeira é a principal, esta é a rede de proteção):
+     * 1. toString() das classes de domínio não traz dado pessoal;
+     * 2. exceções do framework conhecidas (SQLite, E/S, segurança) são reduzidas ao motivo;
+     * 3. o resto passa por lista negra reforçada (campos nomeados, aspas, e-mail, números com qualquer separador curto).
+     * Não é lista branca pura de propósito: a mensagem das nossas próprias exceções é o que mais ajuda a depurar, e
+     * "só o tipo" tornaria o registro quase inútil. [tipo] = nome completo da classe da exceção.
+     */
     fun mensagem(bruta: String?, tipo: String = ""): String {
-        val s = bruta?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+        var s = bruta?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
         if (s.isEmpty()) return ""
+        if (s.length > MAX_ENTRADA) s = s.take(MAX_ENTRADA).substringBeforeLast(' ', "")  // descarta o pedaço cortado no meio
         if (conteudoValores.containsMatchIn(s)) return "[conteúdo omitido]"
         var r = s
-        if (tipo.contains("SQLite", ignoreCase = true)) {
+        if (ehSqlite(tipo)) {
             // "UNIQUE constraint failed: clientes.chave_celular (code 2067 ...)" -> o motivo, sem o que vem depois.
             r = valoresSql.replace(r.substringBefore(" (code"), "")
+        } else if (ehEntradaSaidaOuSeguranca(tipo)) {
+            r = caminho.replace(r, "[caminho]")
         }
         r = aspas.replace(r, "'…'")
         r = email.replace(r, "[email]")
-        r = campo.replace(r) { "${it.groupValues[1]}=[omitido]" }
+        r = campo.replace(r) { omitirValor(it) }
+        r = campoPin.replace(r) { omitirValor(it) }
         r = numeros.replace(r) { if (it.value.count { c -> c in '0'..'9' } >= 8) "[número]" else it.value }
         return if (r.length > MAX_MENSAGEM) r.take(MAX_MENSAGEM) + "…" else r
     }

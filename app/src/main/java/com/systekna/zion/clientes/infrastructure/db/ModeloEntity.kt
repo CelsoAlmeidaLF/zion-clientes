@@ -15,6 +15,9 @@ data class ModeloEntity(
     /** Caminho da imagem fixa (filesDir/modelos/<id>.jpg); só o caminho vai para o banco. */
     val imagem: String? = null,
 ) {
+    /** Privacidade: sem dados pessoais em toString. */
+    override fun toString() = "ModeloEntity(id=$id, dados=[omitido])"
+
     fun paraDominio() = ModeloMensagem(id, titulo, corpo, criadoEm, atualizadoEm, imagem)
 
     companion object {

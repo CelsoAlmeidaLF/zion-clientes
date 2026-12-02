@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +68,8 @@ fun ErrosScreen(vm: ErrosViewModel, onVoltar: () -> Unit) {
 
     fun copiar(texto: String) { aviso = if (AcoesTexto.copiar(contexto, texto)) "Copiado." else "Não foi possível copiar." }
     fun compartilhar(texto: String) { if (!AcoesTexto.compartilhar(contexto, texto)) aviso = "Não foi possível compartilhar." }
+
+    LaunchedEffect(ui.avisoApagar) { ui.avisoApagar?.let { aviso = it; vm.consumirAvisoApagar() } }
 
     // Voltar fecha os detalhes antes de sair da tela.
     BackHandler(enabled = ui.detalhe != null) { vm.fecharDetalhe() }

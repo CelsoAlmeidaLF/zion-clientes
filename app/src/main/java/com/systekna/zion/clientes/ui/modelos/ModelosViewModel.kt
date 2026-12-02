@@ -9,9 +9,13 @@ import com.systekna.zion.clientes.application.ListarModelos
 import com.systekna.zion.clientes.application.ReportarErro
 import com.systekna.zion.clientes.application.ResultadoSalvarModelo
 import com.systekna.zion.clientes.application.protegido
+import com.systekna.zion.clientes.application.protegidoNaLeitura
 import com.systekna.zion.clientes.application.SalvarModelo
 import com.systekna.zion.clientes.domain.ModeloMensagem
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -40,8 +44,22 @@ class ModelosViewModel(
 ) : ViewModel() {
 
     /** null enquanto a primeira leitura não chegou. */
-    val modelos: StateFlow<List<ModeloMensagem>?> =
-        listar().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private val tentativa = MutableStateFlow(0)
+    private val _erroLeitura = MutableStateFlow(false)
+
+    /** A leitura do banco falhou: a tela diz isso e oferece "Tentar de novo" (não finge lista vazia). */
+    val erroLeitura: StateFlow<Boolean> = _erroLeitura
+
+    fun tentarDeNovo() { _erroLeitura.value = false; tentativa.update { it + 1 } }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val modelos: StateFlow<List<ModeloMensagem>?> = tentativa
+        .flatMapLatest {
+            listar()
+                .onEach { _erroLeitura.value = false }
+                .protegidoNaLeitura(reportar, "Ler modelos", "Não foi possível ler os modelos de mensagem.") { _erroLeitura.value = true }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _edicao = MutableStateFlow<EdicaoModelo?>(null)
     val edicao: StateFlow<EdicaoModelo?> = _edicao

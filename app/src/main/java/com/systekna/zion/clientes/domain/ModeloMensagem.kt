@@ -13,6 +13,9 @@ data class ModeloMensagem(
     /** Caminho absoluto da imagem fixa do modelo (filesDir/modelos/<id>.jpg), ou null. */
     val imagem: String? = null,
 ) {
+
+    /** Privacidade: nunca expõe dados pessoais num toString acidental (log, mensagem de exceção, interpolação). */
+    override fun toString(): String = "ModeloMensagem(id=$id, dados=[omitido])"
     companion object {
         /** Id fixo do modelo inicial usado como padrão na tela de aniversariantes. */
         const val ID_ANIVERSARIO = "modelo-aniversario"

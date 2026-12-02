@@ -7,7 +7,9 @@ import com.systekna.zion.clientes.application.AbrirMensagem
 import com.systekna.zion.clientes.application.ListarModelos
 import com.systekna.zion.clientes.application.PrepararImagem
 import com.systekna.zion.clientes.application.ReportarErro
+import com.systekna.zion.clientes.application.FRASE_LEITURA
 import com.systekna.zion.clientes.application.protegido
+import com.systekna.zion.clientes.application.protegidoNaLeitura
 import com.systekna.zion.clientes.domain.AppWhatsApp
 import com.systekna.zion.clientes.domain.Cliente
 import com.systekna.zion.clientes.domain.ClienteRepository
@@ -15,7 +17,9 @@ import com.systekna.zion.clientes.domain.FilaEnvio
 import com.systekna.zion.clientes.domain.Mensagem
 import com.systekna.zion.clientes.domain.ModeloMensagem
 import com.systekna.zion.clientes.domain.ResultadoAbertura
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -58,8 +62,20 @@ class EnvioViewModel(
     private val reportar: ReportarErro? = null,
 ) : ViewModel() {
 
-    val modelos: StateFlow<List<ModeloMensagem>> =
-        listarModelos().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val tentativa = MutableStateFlow(0)
+    private val _erroLeitura = MutableStateFlow(false)
+
+    /** A leitura dos modelos ou da fila no banco falhou: a lista de clientes avisa e oferece "Tentar de novo". */
+    val erroLeitura: StateFlow<Boolean> = _erroLeitura
+
+    fun tentarDeNovo() { _erroLeitura.value = false; tentativa.update { it + 1 } }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val modelos: StateFlow<List<ModeloMensagem>> = tentativa
+        .flatMapLatest {
+            listarModelos().protegidoNaLeitura(reportar, "Ler modelos", "Não foi possível ler os modelos de mensagem.") { _erroLeitura.value = true }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _fila = MutableStateFlow(lerFila())
     val fila: StateFlow<FilaEnvio?> = _fila
@@ -78,16 +94,21 @@ class EnvioViewModel(
     /** O que refazer depois que o usuário escolher o WhatsApp (null quando ele só quis trocar a preferência). */
     private var aoEscolher: (() -> Unit)? = null
 
-    val filaUi: StateFlow<FilaUi?> = combine(_fila, clientes.observarTodos()) { f, todos ->
-        if (f == null) null else {
-            val porId = todos.associateBy { it.id }
-            FilaUi(
-                atualNome = f.atualId?.let { porId[it]?.nome },
-                proximoNome = f.proximoId?.let { porId[it]?.nome },
-                posicao = f.posicao, total = f.total, aberto = f.aberto, encerrada = f.encerrada,
-                parada = f.parada, temProximo = f.temProximo, abertos = f.abertos, pulados = f.pulados,
-                comImagem = f.imagem != null,
-            )
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val filaUi: StateFlow<FilaUi?> = tentativa.flatMapLatest {
+        val todosOsClientes = clientes.observarTodos()
+            .protegidoNaLeitura(reportar, "Ler fila de envio", FRASE_LEITURA) { _erroLeitura.value = true }
+        combine(_fila, todosOsClientes) { f, todos ->
+            if (f == null) null else {
+                val porId = todos.associateBy { it.id }
+                FilaUi(
+                    atualNome = f.atualId?.let { porId[it]?.nome },
+                    proximoNome = f.proximoId?.let { porId[it]?.nome },
+                    posicao = f.posicao, total = f.total, aberto = f.aberto, encerrada = f.encerrada,
+                    parada = f.parada, temProximo = f.temProximo, abertos = f.abertos, pulados = f.pulados,
+                    comImagem = f.imagem != null,
+                )
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

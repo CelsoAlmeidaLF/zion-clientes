@@ -19,6 +19,9 @@ data class ClienteEntity(
     /** Só a data (yyyy-MM-dd) da última mensagem aberta; null se nunca. */
     @androidx.room.ColumnInfo(name = "ultima_mensagem") val ultimaMensagem: String? = null,
 ) {
+    /** Privacidade: sem dados pessoais em toString. */
+    override fun toString() = "ClienteEntity(id=$id, dados=[omitido])"
+
     fun paraDominio() = Cliente(id, nome, celular, Aniversario.parse(aniversario), criadoEm, atualizadoEm, ultimaMensagem)
 
     companion object {

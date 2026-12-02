@@ -121,3 +121,27 @@ fun BotaoPerigo(texto: String, onClick: () -> Unit, modifier: Modifier = Modifie
         colors = ButtonDefaults.buttonColors(containerColor = DangerText, contentColor = TextOnColor),
     ) { Text(texto, style = MaterialTheme.typography.labelLarge) }
 }
+
+/**
+ * Estado de erro de leitura do banco: diz em uma frase o que houve (sem fingir lista vazia) e oferece "Tentar de novo".
+ * Fica dentro do corpo da tela, então a barra superior (Configurações, voltar) continua acessível.
+ */
+@Composable
+fun ErroDeLeitura(frase: String, onTentar: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(Dimens.Space7),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ZIcon(com.systekna.zion.clientes.R.drawable.ic_info, null, tint = TextMuted, size = 48.dp)
+        Text(
+            frase, style = MaterialTheme.typography.titleLarge, color = com.systekna.zion.clientes.ui.theme.TextPrimary,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(top = Dimens.Space4),
+        )
+        Text(
+            "Em Configurações, Diagnóstico, o motivo fica registrado.",
+            style = MaterialTheme.typography.bodyMedium, color = com.systekna.zion.clientes.ui.theme.TextSecondary,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(top = Dimens.Space2, bottom = Dimens.Space5),
+        )
+        BotaoAcao("Tentar de novo", onTentar)
+    }
+}

@@ -6,6 +6,9 @@ import java.time.YearMonth
 /** Data de aniversário; [ano] é nulo quando o contato só informa dia e mês (formato --MM-DD). */
 data class Aniversario(val dia: Int, val mes: Int, val ano: Int? = null) {
 
+    /** Privacidade: nunca expõe dados pessoais num toString acidental (log, mensagem de exceção, interpolação). */
+    override fun toString(): String = "Aniversario([omitido])"
+
     init {
         require(mes in 1..12) { "Mês inválido: $mes" }
         val maxDia = if (ano != null) YearMonth.of(ano, mes).lengthOfMonth() else YearMonth.of(2000, mes).lengthOfMonth()

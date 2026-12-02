@@ -60,6 +60,7 @@ import java.time.LocalDate
 import com.systekna.zion.clientes.domain.Cliente
 import com.systekna.zion.clientes.domain.Telefone
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
+import com.systekna.zion.clientes.ui.componentes.ErroDeLeitura
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
 import com.systekna.zion.clientes.ui.theme.Action
@@ -95,6 +96,8 @@ fun ListaScreen(
     val modoSelecao by vm.modoSelecao.collectAsStateWithLifecycle()
     val selecionados by vm.selecionados.collectAsStateWithLifecycle()
     val aniversHoje by vm.aniversariantesHoje.collectAsStateWithLifecycle()
+    val erroLeitura by vm.erroLeitura.collectAsStateWithLifecycle()
+    val erroModelos by envio.erroLeitura.collectAsStateWithLifecycle()
     val modelos by envio.modelos.collectAsStateWithLifecycle()
     val fila by envio.filaUi.collectAsStateWithLifecycle()
     val escopo = rememberCoroutineScope()
@@ -174,8 +177,21 @@ fun ListaScreen(
                 }
                 HorizontalDivider(color = BorderDefault)
             }
+            if (erroModelos && !erroLeitura) {
+                Row(
+                    Modifier.fillMaxWidth().background(Surface2).heightIn(min = Dimens.TouchMin).padding(start = Dimens.Space5),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space3),
+                ) {
+                    Text("Não foi possível ler os modelos e a fila.", style = MaterialTheme.typography.labelLarge, color = TextPrimary, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { envio.tentarDeNovo() }, Modifier.heightIn(min = Dimens.TouchMin)) { Text("Tentar de novo", color = Action, style = MaterialTheme.typography.labelLarge) }
+                }
+                HorizontalDivider(color = BorderDefault)
+            }
             val lista = clientes
             when {
+                erroLeitura -> Box(Modifier.weight(1f)) {
+                    ErroDeLeitura("Não foi possível ler os clientes.", onTentar = { vm.tentarDeNovo(); envio.tentarDeNovo() }, modifier = Modifier.align(Alignment.Center))
+                }
                 lista == null -> Unit
                 lista.isEmpty() -> Box(Modifier.weight(1f)) { EstadoVazio(temBusca = busca.isNotBlank(), onImportar = onImportar) }
                 else -> LazyColumn(

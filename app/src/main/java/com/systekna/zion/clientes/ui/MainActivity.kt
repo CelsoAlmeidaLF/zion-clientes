@@ -158,7 +158,7 @@ class MainActivity : FragmentActivity() {
                             ModelosScreen(vm, onVoltar = { nav.popBackStack() })
                         }
                         composable("aniversariantes") {
-                            val vm = viewModel<AniversariantesViewModel>(factory = viewModelFactory { initializer { AniversariantesViewModel(c.listarClientes) } })
+                            val vm = viewModel<AniversariantesViewModel>(factory = viewModelFactory { initializer { AniversariantesViewModel(c.listarClientes, reportar = c.reportarErro) } })
                             AniversariantesScreen(vm, envio, onVoltar = { nav.popBackStack() }, onFilaIniciada = { nav.navigate("fila") { launchSingleTop = true } })
                         }
                         composable("fila") {

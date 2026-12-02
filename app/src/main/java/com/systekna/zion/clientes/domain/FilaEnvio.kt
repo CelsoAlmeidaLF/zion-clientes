@@ -19,6 +19,9 @@ data class FilaEnvio(
     /** Caminho da cópia em cache da imagem enviada a todos (ou null: só texto). */
     val imagem: String? = null,
 ) {
+    /** Privacidade: nunca expõe dados pessoais num toString acidental (log, mensagem de exceção, interpolação). */
+    override fun toString(): String = "FilaEnvio(total=${clienteIds.size}, indice=$indice, corpo=[omitido])"
+
     val total: Int get() = clienteIds.size
     val encerrada: Boolean get() = parada || indice >= total
     val atualId: String? get() = if (encerrada) null else clienteIds[indice]

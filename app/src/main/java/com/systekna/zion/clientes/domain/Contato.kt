@@ -8,6 +8,9 @@ package com.systekna.zion.clientes.domain
  * - [aniversario]: ISO para a linha Event/TYPE_BIRTHDAY: "1985-10-20" com ano ou "--10-20" sem ano. Nulo sem data.
  */
 data class DadosContato(val nome: String, val celular: String, val aniversario: String?) {
+
+    /** Privacidade: nunca expõe dados pessoais num toString acidental (log, mensagem de exceção, interpolação). */
+    override fun toString(): String = "DadosContato([omitido])"
     companion object {
         fun de(cliente: Cliente): DadosContato {
             val nacional = Telefone.normalizar(cliente.celular)

@@ -37,6 +37,7 @@ import com.systekna.zion.clientes.domain.Cliente
 import com.systekna.zion.clientes.domain.ModeloMensagem
 import com.systekna.zion.clientes.domain.Telefone
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
+import com.systekna.zion.clientes.ui.componentes.ErroDeLeitura
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
 import com.systekna.zion.clientes.ui.envio.EnvioDialogos
@@ -56,6 +57,7 @@ import com.systekna.zion.clientes.ui.theme.TextSecondary
 fun AniversariantesScreen(vm: AniversariantesViewModel, envio: EnvioViewModel, onVoltar: () -> Unit, onFilaIniciada: () -> Unit) {
     val periodo by vm.periodo.collectAsStateWithLifecycle()
     val lista by vm.lista.collectAsStateWithLifecycle()
+    val erroLeitura by vm.erroLeitura.collectAsStateWithLifecycle()
     val modelos by envio.modelos.collectAsStateWithLifecycle()
     var individual by remember { mutableStateOf<Cliente?>(null) }
     var emFila by remember { mutableStateOf(false) }
@@ -69,6 +71,7 @@ fun AniversariantesScreen(vm: AniversariantesViewModel, envio: EnvioViewModel, o
         HorizontalDivider(color = BorderDefault)
         val itens = lista
         when {
+            erroLeitura -> ErroDeLeitura("Não foi possível ler os clientes.", onTentar = { vm.tentarDeNovo() }, modifier = Modifier.weight(1f))
             itens == null -> Unit
             itens.isEmpty() -> Column(Modifier.weight(1f).fillMaxWidth().padding(Dimens.Space7), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 ZIcon(R.drawable.ic_cake, null, tint = TextMuted, size = 48.dp)

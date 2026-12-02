@@ -21,6 +21,9 @@ data class Cliente(
     /** Data (ISO yyyy-MM-dd) em que a última mensagem foi aberta no WhatsApp. Nunca guarda o texto. */
     val ultimaMensagem: String? = null,
 ) {
+
+    /** Privacidade: nunca expõe dados pessoais num toString acidental (log, mensagem de exceção, interpolação). */
+    override fun toString(): String = "Cliente(id=$id, dados=[omitido])"
     /** Chave de deduplicação por celular. */
     val chaveCelular: String get() = Telefone.chave(celular)
 

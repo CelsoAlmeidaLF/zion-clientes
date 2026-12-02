@@ -44,6 +44,7 @@ import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.domain.ModeloMensagem
 import com.systekna.zion.clientes.ui.componentes.AnexoImagem
 import com.systekna.zion.clientes.ui.componentes.Miniatura
+import com.systekna.zion.clientes.ui.componentes.ErroDeLeitura
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
 import com.systekna.zion.clientes.ui.theme.Action
@@ -62,6 +63,7 @@ import com.systekna.zion.clientes.ui.theme.TextSecondary
 @Composable
 fun ModelosScreen(vm: ModelosViewModel, onVoltar: () -> Unit) {
     val modelos by vm.modelos.collectAsStateWithLifecycle()
+    val erroLeitura by vm.erroLeitura.collectAsStateWithLifecycle()
     val edicao by vm.edicao.collectAsStateWithLifecycle()
     var paraExcluir by remember { mutableStateOf<ModeloMensagem?>(null) }
 
@@ -70,6 +72,7 @@ fun ModelosScreen(vm: ModelosViewModel, onVoltar: () -> Unit) {
             ZionAppBar(titulo = "Modelos de mensagem", sobretitulo = "ZION", iconeNavegacao = R.drawable.ic_arrow_left, onNavegar = onVoltar)
             val lista = modelos
             when {
+                erroLeitura -> ErroDeLeitura("Não foi possível ler os modelos.", onTentar = { vm.tentarDeNovo() }, modifier = Modifier.fillMaxSize())
                 lista == null -> Unit
                 lista.isEmpty() -> Column(
                     Modifier.fillMaxSize().padding(Dimens.Space7),

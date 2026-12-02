@@ -90,6 +90,13 @@ Configurações > Diagnóstico > Registro de erros. Todo erro que o app trata (i
 - Ações: ver detalhes, copiar um, copiar tudo, compartilhar (só quando você toca; o app continua sem permissão de internet) e apagar tudo (com confirmação).
 - Privacidade: nunca entram nomes, telefones, aniversários, texto de mensagens nem PIN. Sequências de 8 ou mais dígitos são mascaradas, `ContentValues` e valores de `SQLiteConstraintException` são omitidos. Limite de 200 registros ou 1 MB (os mais antigos saem). Fica em `filesDir/diagnostico`, fora do Room, do backup do sistema e das exportações. A tela só abre com o app destrancado.
 
+- Banco ilegível: as telas Lista, Modelos e Aniversariantes não fecham o app; mostram "Não foi possível ler..." com "Tentar de novo", a barra continua dando acesso a Configurações (Diagnóstico e backup) e o motivo vai para o registro. "Apagar tudo" relê o disco e, se algo não foi apagado, avisa e mantém a lista.
+
+### Pilha legível no release (R8) e o mapping.txt
+O release usa minify/shrink. O `proguard-rules.pro` mantém `SourceFile` e `LineNumberTable` (arquivo e linha na pilha; o nome do arquivo vira `SourceFile`) e os nomes das classes e membros de `com.systekna.zion.clientes.**`, então a pilha do app já sai legível (custo medido: cerca de 80 KB, 3% do APK; o código não tem segredo). Classes de bibliotecas (Room, Compose, kotlinx) continuam ofuscadas: para elas é preciso o `mapping.txt`.
+
+Guarde o `app/build/outputs/mapping/release/mapping.txt` de **cada versionCode publicado** (versionCode 8 = 0.5.1, 9 = próximo, ...), fora do repositório e fora do APK, por exemplo em `Obsidian Vault/90. CLAUDE/mapping-zion-clientes/<versionCode>/mapping.txt` junto com o APK entregue. O registro de erros traz versão e código, que dizem qual mapping usar. Traduzir uma pilha: `retrace mapping.txt pilha.txt` (cmdline-tools do Android SDK).
+
 ## Modelo de dados (pronto para a exportação futura)
 Cliente: `id` (UUID em texto, estável), `nome`, `celular` (só dígitos nacionais), `aniversario` (ISO `AAAA-MM-DD` ou `--MM-DD` sem ano), `criadoEm` e `atualizadoEm` (ISO-8601 UTC), `ultimaMensagem` (data ISO, opcional). Modelos de mensagem: `id`, `titulo`, `corpo`, `criadoEm`, `atualizadoEm`, `imagem` (caminho opcional). Banco Room na versão 3 (migração 1 para 2 preserva os clientes e semeia os 3 modelos iniciais; 2 para 3 só acrescenta a coluna `imagem`).
 
@@ -105,6 +112,7 @@ Requer JDK 17+ (testado com 21) e Android SDK (platform 36). Crie `local.propert
 ```
 ./gradlew testDebugUnitTest   # testes unitários (domain/application/migração em SQLite real)
 ./gradlew assembleDebug       # gera o APK de debug
+./gradlew assembleRelease     # APK release (R8) e o mapping.txt: guardar por versionCode
 ```
 
 ## Arquitetura

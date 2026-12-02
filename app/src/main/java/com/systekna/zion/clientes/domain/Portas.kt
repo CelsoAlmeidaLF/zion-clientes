@@ -40,7 +40,10 @@ enum class AppWhatsApp(val pacote: String, val rotulo: String) {
 }
 
 /** Dados para abrir o WhatsApp com uma imagem (ACTION_SEND): [caminhoImagem] já está no cache de compartilhar. */
-data class PedidoImagem(val texto: String, val caminhoImagem: String, val jid: String?, val app: AppWhatsApp)
+data class PedidoImagem(val texto: String, val caminhoImagem: String, val jid: String?, val app: AppWhatsApp) {
+    /** Privacidade: sem dados pessoais em toString. */
+    override fun toString() = "PedidoImagem([omitido])"
+}
 
 /** Porta de saída: abre o WhatsApp numa conversa já com o texto pronto. Nunca envia sozinho. */
 interface AbridorWhatsApp {
@@ -97,14 +100,20 @@ interface ModeloRepository {
 }
 
 /** Telefone cru vindo da agenda do aparelho. */
-data class TelefoneContato(val numero: String, val ehCelular: Boolean)
+data class TelefoneContato(val numero: String, val ehCelular: Boolean) {
+    /** Privacidade: sem dados pessoais em toString. */
+    override fun toString() = "TelefoneContato([omitido])"
+}
 
 /** Contato cru vindo da agenda do aparelho. */
 data class ContatoBruto(
     val nome: String,
     val telefones: List<TelefoneContato>,
     val aniversario: String? = null,
-)
+) {
+    /** Privacidade: sem dados pessoais em toString. */
+    override fun toString() = "ContatoBruto(telefones=${telefones.size}, dados=[omitido])"
+}
 
 /** Porta de entrada de dados: leitura dos contatos do celular. */
 interface FonteDeContatos {

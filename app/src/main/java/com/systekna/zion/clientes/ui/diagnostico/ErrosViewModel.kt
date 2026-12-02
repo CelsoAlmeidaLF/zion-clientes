@@ -24,6 +24,8 @@ data class ErrosUi(
     val confirmandoApagar: Boolean = false,
     /** A leitura do registro falhou (a tela diz em uma frase; o erro em si não pode se perder em silêncio). */
     val falhou: Boolean = false,
+    /** "Apagar tudo" não apagou (tudo ou parte): a lista continua mostrando o que ainda está gravado. A tela mostra e consome. */
+    val avisoApagar: String? = null,
 )
 
 /**
@@ -70,12 +72,22 @@ class ErrosViewModel(
 
     fun apagarTudo() {
         viewModelScope.launch {
-            reportar.protegido("Registro de erros", "Não foi possível apagar o registro de erros.") {
-                withContext(io) { consultar.apagarTudo() }
+            // Apaga e relê do disco: a tela mostra o que realmente ficou gravado (delete() pode falhar sem lançar).
+            val restantes = reportar.protegido("Registro de erros", "Não foi possível apagar o registro de erros.") {
+                withContext(io) { consultar.apagarTudo(); consultar.registros() }
             }
-            _ui.update { it.copy(confirmandoApagar = false, registros = emptyList(), detalhe = null) }
+            _ui.update {
+                it.copy(
+                    confirmandoApagar = false,
+                    registros = restantes ?: it.registros,
+                    detalhe = if (restantes?.isEmpty() == true) null else it.detalhe,
+                    avisoApagar = if (restantes?.isEmpty() == true) null else "Não foi possível apagar todos os erros.",
+                )
+            }
         }
     }
+
+    fun consumirAvisoApagar() = _ui.update { it.copy(avisoApagar = null) }
 
     /** Texto de um registro, com o cabeçalho do aparelho. */
     fun textoUm(r: RegistroErro): String = consultar.textoUm(r)

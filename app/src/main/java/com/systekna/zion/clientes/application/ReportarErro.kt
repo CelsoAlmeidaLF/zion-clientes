@@ -70,19 +70,22 @@ class ReportarErro(
         gravar(montar("${fluxo.nome} (thread $thread)", erro, tratado = false), erro, dedupe = false)
     }
 
-    private fun montar(origem: String, erro: Throwable, tratado: Boolean) = try {
-        RegistroErro(
-            quando = relogio().toString(), versao = versao, codigo = codigo, origem = origem,
-            tipo = erro.javaClass.name, mensagem = FiltroPrivacidade.mensagem(erro.message, erro.javaClass.name),
-            stack = Pilha.texto(erro), tratado = tratado,
-        )
-    } catch (e: Throwable) {
-        RegistroErro(relogio().toString(), versao, codigo, origem, erro.javaClass.name, "", "", tratado)
+    // Mensagem e pilha são lidas separadas: se uma lançar (getMessage()/getStackTrace() sobrescritos), a outra ainda sai,
+    // e o registro nunca deixa de existir (no mínimo o tipo, com "pilha indisponível").
+    private fun montar(origem: String, erro: Throwable, tratado: Boolean): RegistroErro {
+        val tipo = erro.javaClass.name
+        val mensagem = try { FiltroPrivacidade.mensagem(erro.message, tipo) } catch (_: Throwable) { "" }
+        val pilha = try { Pilha.texto(erro) } catch (_: Throwable) { "(pilha indisponível)" }
+        return try {
+            RegistroErro(quando = relogio().toString(), versao = versao, codigo = codigo, origem = origem, tipo = tipo, mensagem = mensagem, stack = pilha, tratado = tratado)
+        } catch (_: Throwable) {
+            RegistroErro("", versao, codigo, origem, tipo, "", "(pilha indisponível)", tratado)
+        }
     }
 
     private fun gravar(r: RegistroErro, erro: Throwable, dedupe: Boolean = true) {
         try {
-            val chave = r.tipo + "|" + (erro.stackTrace.firstOrNull()?.toString() ?: "")
+            val chave = r.tipo + "|" + primeiroFrame(erro)
             val agora = relogio().toEpochMilli()
             synchronized(this) {
                 if (dedupe && chave == ultimaChave && agora - ultimoEm < 3_000) return
@@ -92,6 +95,9 @@ class ReportarErro(
         } catch (_: Throwable) { /* registrar nunca pode causar outro erro */ }
     }
 }
+
+/** Primeiro frame da pilha, ou "" se a pilha não puder ser lida (getStackTrace() que lança não pode impedir o registro). */
+private fun primeiroFrame(erro: Throwable): String = try { erro.stackTrace.firstOrNull()?.toString() ?: "" } catch (_: Throwable) { "" }
 
 /**
  * Executa [bloco] e devolve o resultado; em falha registra e entrega o [ErroVisivel] a [aoFalhar] (devolve null).

@@ -32,7 +32,10 @@ data class RegistroBackupCliente(
     val celular: String,
     val aniversario: String? = null,
     val ultimaMensagem: String? = null,
-)
+) {
+    /** Privacidade: sem dados pessoais em toString. */
+    override fun toString() = "RegistroBackupCliente([omitido])"
+}
 
 /**
  * Porta de saída para gravar/ler arquivos escolhidos pelo usuário via Storage Access Framework (SAF).
