@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Duas permissões: ler a agenda do aparelho (importar contatos) e USE_BIOMETRIC (atalho de digital/rosto para o PIN).
+    <!-- Duas permissões: ler a agenda do aparelho (importar contatos) e USE_BIOMETRIC (atalho de impressão digital para o PIN).
          Sem INTERNET: os dados nunca saem do celular. O WhatsApp é aberto por intent; o app não envia nada.
          Imagens: sem permissão de mídia (seletor de fotos do sistema). -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />

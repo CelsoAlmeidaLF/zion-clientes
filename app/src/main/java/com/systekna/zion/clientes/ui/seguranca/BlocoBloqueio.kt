@@ -87,30 +87,29 @@ fun BlocoBloqueio(vm: BloqueioViewModel, activity: FragmentActivity, bio: Biomet
 
             when (disp) {
                 DisponibilidadeBiometria.DISPONIVEL ->
-                    LinhaSwitch("Usar digital ou rosto como atalho", if (estado.biometriaAtiva) "Ligado" else "Desligado", estado.biometriaAtiva) { ligar ->
+                    LinhaSwitch("Usar impressão digital como atalho", if (estado.biometriaAtiva) "Ligado" else "Desligado", estado.biometriaAtiva) { ligar ->
                         avisoBio = null
                         if (!ligar) vm.desativarBiometria()
-                        else if (!vm.prepararBiometria()) avisoBio = "Não foi possível preparar a biometria neste aparelho."
-                        else pedirBiometria(activity, bio, "Ligar a biometria", "Confirme com sua digital ou rosto") { r ->
+                        else if (!vm.prepararBiometria()) avisoBio = "Não foi possível preparar a impressão digital neste aparelho."
+                        else pedirBiometria(activity, bio, "Ligar a impressão digital", "Confirme com sua impressão digital") { r ->
                             when (r) {
                                 ResultadoBiometria.Ok -> vm.confirmarBiometria()
                                 ResultadoBiometria.Cancelado -> vm.desativarBiometria()
-                                ResultadoBiometria.Invalidada -> { vm.desativarBiometria(); avisoBio = "A biometria do aparelho mudou. Tente ligar de novo." }
+                                ResultadoBiometria.Invalidada -> { vm.desativarBiometria(); avisoBio = "A impressão digital do aparelho mudou. Tente ligar de novo." }
                                 is ResultadoBiometria.Erro -> { vm.desativarBiometria(); avisoBio = r.mensagem }
                             }
                         }
                     }
                 DisponibilidadeBiometria.NAO_CADASTRADA ->
-                    Text("Para usar digital ou rosto, cadastre uma biometria forte nas configurações de segurança do aparelho e volte aqui.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("Para usar a impressão digital, cadastre uma digital nas configurações de segurança do aparelho e volte aqui.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                 DisponibilidadeBiometria.INDISPONIVEL ->
-                    Text("A biometria está indisponível agora. Tente mais tarde; o PIN continua funcionando.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                DisponibilidadeBiometria.SEM_SENSOR -> Unit // sem sensor forte: a opção some
+                    Text("A impressão digital está indisponível agora. Tente mais tarde; o PIN continua funcionando.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                DisponibilidadeBiometria.SEM_SENSOR -> Unit // sem leitor de impressão digital: a opção some
             }
             if (avisoBio != null) Text(avisoBio!!, style = MaterialTheme.typography.bodySmall, color = com.systekna.zion.clientes.ui.theme.DangerText)
             Text(
-                "A biometria é só um atalho: o PIN continua sempre disponível e é exigido para trocar ou desligar. Só vale biometria forte " +
-                    "(digital ou rosto de classe 3); o desbloqueio facial simples de muitos aparelhos não conta. Se alguém cadastrar outra " +
-                    "digital no celular, a biometria do app é desligada por segurança.",
+                "A impressão digital é só um atalho: o PIN continua sempre disponível e é exigido para trocar ou desligar. Reconhecimento de rosto " +
+                    "não é usado. Se alguém cadastrar outra digital no celular, a digital do app é desligada por segurança.",
                 style = MaterialTheme.typography.bodySmall, color = TextSecondary,
             )
             Text(
@@ -188,7 +187,7 @@ private fun ExplicacaoPinDialog(onContinuar: () -> Unit, onCancelar: () -> Unit)
                 Topico("O que o PIN protege", "Outra pessoa abrir o ZION Clientes neste celular: com o celular na mão dela, esquecido na mesa ou emprestado. O conteúdo também fica oculto na lista de apps recentes e as capturas de tela ficam bloqueadas.")
                 Topico("O que o PIN não protege", "Ele não cifra os dados. Quem tiver conhecimento técnico e acesso ao armazenamento do aparelho pode ler a lista de clientes sem passar pelo PIN. Para celular perdido ou roubado, o que protege é a senha de tela do próprio celular com a criptografia do Android.")
                 Topico("Se você esquecer o PIN", "Não existe recuperação, nem pela Systekna. O único caminho é apagar todos os dados do app (\"Esqueci o PIN\" na tela de bloqueio, ou Limpar dados nas Configurações do Android): os clientes cadastrados só no app e os modelos de mensagem são perdidos. Os contatos do celular continuam na agenda e podem ser importados de novo.")
-                Topico("Digital ou rosto", "Se o aparelho tiver biometria forte, você pode usá-la como atalho. O PIN continua sendo a alternativa e é exigido para trocar ou desligar.")
+                Topico("Impressão digital", "Se o aparelho tiver leitor de impressão digital, você pode usá-la como atalho. Reconhecimento de rosto não é usado. O PIN continua sendo a alternativa e é exigido para trocar ou desligar.")
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = Dimens.TouchMin).toggleable(entendi, role = Role.Checkbox, onValueChange = { entendi = it }),
                     verticalAlignment = Alignment.CenterVertically,

@@ -1,6 +1,7 @@
 package com.systekna.zion.clientes.infrastructure.seguranca
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
@@ -23,15 +24,20 @@ sealed interface PreparoBiometria {
 }
 
 /**
- * Biometria forte (classe 3) com CryptoObject. O CryptoObject não protege dados (o PIN é tranca de tela); ele existe
- * para duas coisas: (1) o resultado "ok" vem do hardware, não de um booleano que um hook poderia forçar; (2) a chave é
- * invalidada quando alguém cadastra outra digital/rosto, fechando o ataque "quem sabe a senha de tela do celular
- * cadastra a própria digital e abre o app". Só validável em aparelho.
+ * Biometria forte (classe 3) somente por impressão digital, com CryptoObject. O CryptoObject não protege dados
+ * (o PIN é tranca de tela); ele existe para duas coisas: (1) o resultado "ok" vem do hardware, não de um booleano que
+ * um hook poderia forçar; (2) a chave é invalidada quando alguém cadastra outra digital, fechando o ataque "quem sabe
+ * a senha de tela do celular cadastra a própria digital e abre o app".
+ *
+ * Exige hardware de leitor de impressão digital ([PackageManager.FEATURE_FINGERPRINT]): aparelhos que só tenham
+ * reconhecimento de rosto ficam somente com PIN. Só validável em aparelho.
  */
 class BiometriaAndroid(private val context: Context) : Biometria {
     override fun disponibilidade(): DisponibilidadeBiometria {
         // Android 8.0/8.1 (API 26-27) precisaria de USE_FINGERPRINT, que removemos do manifesto: só PIN nessas versões.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return DisponibilidadeBiometria.SEM_SENSOR
+        // Sem leitor físico de impressão digital (ex.: aparelhos só com reconhecimento de rosto): fica apenas PIN.
+        if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)) return DisponibilidadeBiometria.SEM_SENSOR
         return when (BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)) {
             BiometricManager.BIOMETRIC_SUCCESS -> DisponibilidadeBiometria.DISPONIVEL
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> DisponibilidadeBiometria.NAO_CADASTRADA

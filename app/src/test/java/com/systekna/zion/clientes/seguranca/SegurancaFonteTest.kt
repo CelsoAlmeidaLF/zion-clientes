@@ -43,6 +43,21 @@ class SegurancaFonteTest {
         val bio = ler("infrastructure/seguranca/BiometriaAndroid.kt")
         assertTrue(bio.contains("setInvalidatedByBiometricEnrollment(true)") && bio.contains("setUserAuthenticationRequired(true)"))
         assertTrue(bio.contains("BiometricManager.Authenticators.BIOMETRIC_STRONG"))
+        assertTrue("exige sensor físico de impressão digital", bio.contains("PackageManager.FEATURE_FINGERPRINT"))
+    }
+
+    @Test fun tela_de_pin_usa_teclado_numerico_e_somente_digital_sem_reconhecimento_de_rosto() {
+        val tela = ler("ui/seguranca/TelaDesbloqueio.kt")
+        val bloco = ler("ui/seguranca/BlocoBloqueio.kt")
+        assertTrue(tela.contains("TecladoPin("))
+        assertTrue(tela.contains("R.drawable.ic_fingerprint") && tela.contains("R.drawable.ic_delete"))
+        assertTrue(tela.contains("R.drawable.ic_eye_off") && tela.contains("R.drawable.ic_eye"))
+        assertFalse("sem menção a digital ou rosto na tela de bloqueio", tela.contains("digital ou rosto", ignoreCase = true))
+        assertFalse("sem menção a digital ou rosto em Configurações", bloco.contains("digital ou rosto", ignoreCase = true))
+        for (n in listOf("ic_fingerprint", "ic_delete")) {
+            val x = File("src/main/res/drawable/$n.xml").readText()
+            assertTrue(n, x.contains("<vector") && x.contains("strokeWidth=\"2\"") && x.contains("strokeLineCap=\"round\""))
+        }
     }
 
     @Test fun keystore_hmac_nao_exportavel_e_sem_exigir_autenticacao() {
@@ -88,13 +103,12 @@ class SegurancaFonteTest {
         assertTrue(ler("infrastructure/seguranca/BiometriaAndroid.kt").contains("Build.VERSION.SDK_INT < Build.VERSION_CODES.P"))
     }
 
-    @Test fun o_aviso_de_tranca_de_tela_aparece_na_interface_e_no_sobre() {
+    @Test fun o_aviso_de_tranca_de_tela_aparece_na_interface() {
         val bloco = ler("ui/seguranca/BlocoBloqueio.kt")
         assertTrue(bloco.contains("Ele não cifra os dados dos clientes."))
         assertTrue(bloco.contains("Esqueci o PIN") || ler("ui/seguranca/TelaDesbloqueio.kt").contains("Esqueci o PIN"))
         assertTrue(bloco.contains("Não existe recuperação, nem pela Systekna"))
         assertTrue("caixa Entendi obrigatória", bloco.contains("enabled = entendi"))
-        assertTrue(ler("domain/InfoApp.kt").contains("não cifra os dados"))
     }
 
     @Test fun esqueci_o_pin_exige_ciencia_e_digitar_apagar_e_o_pin_fica_fora_do_room() {

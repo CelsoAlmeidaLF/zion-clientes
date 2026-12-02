@@ -138,7 +138,7 @@ class MainActivity : FragmentActivity() {
                         composable("configuracoes") {
                             ConfiguracoesScreen(
                                 versao = c.leitorVersao.ler(), bloqueio = bloqueioVm, activity = this@MainActivity, biometria = c.biometria,
-                                navegador = c.navegador, envio = envio,
+                                navegador = c.navegador, envio = envio, erros = c.registroErros,
                                 onModelos = { nav.navigate("modelos") }, onImportar = { nav.navigate("importar") },
                                 onVoltar = { nav.popBackStack() },
                             )

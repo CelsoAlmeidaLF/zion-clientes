@@ -1,6 +1,13 @@
 package com.systekna.zion.clientes
 
 import android.app.Application
+import android.os.Build
+import com.systekna.zion.clientes.application.FluxoAtual
+import com.systekna.zion.clientes.application.ReportarErro
+import com.systekna.zion.clientes.domain.RegistroErros
+import com.systekna.zion.clientes.infrastructure.diagnostico.CapturaDeQuedas
+import com.systekna.zion.clientes.infrastructure.diagnostico.RegistroErrosArquivo
+import java.io.File
 import com.systekna.zion.clientes.application.AbrirMensagem
 import com.systekna.zion.clientes.application.BloqueioGatePadrao
 import com.systekna.zion.clientes.application.LerEstadoBloqueio
@@ -48,10 +55,16 @@ class ZionClientesApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = Container(this)
+        // Primeiro de tudo: se montar o container já falhar, a queda também fica no registro.
+        val versao = runCatching { LeitorVersaoAndroid(this).ler() }.getOrNull()
+        val registro = RegistroErrosArquivo(File(filesDir, RegistroErrosArquivo.NOME_DIRETORIO))
+        val fluxo = FluxoAtual()
+        val reportar = ReportarErro(registro, versao?.nome ?: "?", versao?.codigo ?: 0L, fluxo = fluxo)
+        CapturaDeQuedas.instalar(reportar)
+        container = Container(this, registro, reportar, fluxo)
     }
 
-    class Container(app: Application) {
+    class Container(app: Application, val registroErros: RegistroErros, val reportarErro: ReportarErro, val fluxoAtual: FluxoAtual) {
         private val banco = AppDatabase.criar(app)
         val repositorio: ClienteRepository = RoomClienteRepository(banco.clienteDao())
         val modelos: ModeloRepository = RoomModeloRepository(banco.modeloDao())

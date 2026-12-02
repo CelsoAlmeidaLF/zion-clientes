@@ -154,9 +154,8 @@ class CentralizacaoConfiguracoesTest {
         for (f in listOf(lista, config, File("$base/form/FormScreen.kt").readText(), File("src/main/java/com/systekna/zion/clientes/domain/InfoApp.kt").readText())) assertFalse(emoji.containsMatchIn(f))
     }
 
-    @Test fun novidades_da_0_4_0_falam_das_tres_mudancas() {
-        val t = SobreApp.NOVIDADES.joinToString("\n")
-        assertTrue(t.contains("Configurações") && t.contains("Excluir selecionados") && t.contains("contatos do celular"))
-        assertEquals("0.4.0", SobreApp.VERSAO_NOVIDADES)
+    @Test fun sobre_nao_exibe_novidades_nem_licenca_da_fonte() {
+        assertTrue(config.contains("SobreApp.DESCRICAO") && config.contains("SobreApp.PRIVACIDADE"))
+        assertFalse(config.contains("Novidades da versão") || config.contains("Licença da fonte"))
     }
 }

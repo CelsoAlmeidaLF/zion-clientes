@@ -22,12 +22,10 @@ class ConfiguracoesTest {
         assertEquals("Versão 1.12.3 (código 120)", VersaoApp("1.12.3", 120L).texto())
     }
 
-    @Test fun versao_do_build_e_0_4_0_codigo_4_e_bate_com_as_novidades() {
+    @Test fun versao_do_build_e_0_4_1_codigo_5() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 4"))
-        assertTrue(gradle.contains("versionName = \"0.4.0\""))
-        assertEquals("0.4.0", SobreApp.VERSAO_NOVIDADES)
-        assertTrue(gradle.contains("versionName = \"${SobreApp.VERSAO_NOVIDADES}\""))
+        assertTrue(gradle.contains("versionCode = 5"))
+        assertTrue(gradle.contains("versionName = \"0.4.1\""))
     }
 
     // --- página de atualização
@@ -56,13 +54,19 @@ class ConfiguracoesTest {
     }
 
     // --- sobre
-    @Test fun sobre_traz_privacidade_credito_e_novidades() {
+    @Test fun sobre_traz_apenas_descricao_basica_credito_e_privacidade() {
+        assertEquals("ZION Clientes", SobreApp.NOME)
+        assertTrue(SobreApp.DESCRICAO.isNotBlank())
         assertEquals("Feito pela Systekna para o ZION", SobreApp.CREDITO)
         for (t in listOf("só neste celular", "não tem internet", "não pede conta", "não rastreia", "contatos")) {
             assertTrue(t, SobreApp.PRIVACIDADE.contains(t))
         }
-        assertTrue(SobreApp.NOVIDADES.isNotEmpty() && SobreApp.NOVIDADES.all { it.isNotBlank() })
-        assertTrue(SobreApp.FONTE.contains("Nunito Sans") && SobreApp.FONTE.contains("Open Font License"))
+        val tela = File("src/main/java/com/systekna/zion/clientes/ui/configuracoes/ConfiguracoesScreen.kt").readText()
+        assertTrue(tela.contains("SobreApp.DESCRICAO"))
+        assertTrue(tela.contains("SobreApp.PRIVACIDADE"))
+        assertFalse(tela.contains("Novidades da versão"))
+        assertFalse(tela.contains("Licença da fonte"))
+        assertFalse(tela.contains("Ver licença (OFL)"))
     }
 
     @Test fun texto_da_licenca_embarcado_e_igual_ao_do_projeto_e_e_a_ofl() {
