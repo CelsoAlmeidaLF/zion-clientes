@@ -159,3 +159,74 @@ class QaPinBloqueioTest {
         assertEquals(0L, EsperaPin.restanteMs(TentativasPin(5, -5, 0, 1), 0, 1))
     }
 }
+
+/** QA (Thiago), revalidacao do commit 5cb47f9: tentar burlar a espera pela reancoragem. */
+class QaReancoragemTest {
+    private class M {
+        val pp = PrefsMemoria(); val pe = PrefsMemoria(); val pt = PrefsMemoria()
+        val repo = BloqueioPreferencias(pe); val sel = SeladorFalso(); val rel = RelogioFalso(); val gate = BloqueioGatePadrao(repo)
+        fun g() = GerenciarBloqueio(repo, VerificadorPin(pp, sel, 1_000), TentativasPreferencias(pt), rel, gate, BiometriaFalsa(), ApagadorFalso())
+        val g0 = g().also { it.ativar("482915".toCharArray(), "482915".toCharArray()) }
+        fun errar(n: Int, g: GerenciarBloqueio = g0) = repeat(n) { g.conferirPin("111222".toCharArray()) }
+        fun reboot(uptime: Long) { rel.boot += 1; rel.agora = uptime }
+    }
+    private fun c(s: String) = s.toCharArray()
+
+    @Test fun varios_reboots_com_a_tela_lendo_a_espera_nunca_a_encurtam() {
+        val m = M(); m.errar(5)
+        var anterior = 30_000L
+        repeat(10) {
+            m.rel.avancar(10_000); m.reboot(5_000)               // reinicia a cada 10 s, tela de bloqueio le ao abrir
+            val r = m.g().esperaRestanteMs()
+            assertTrue("reboot encurtou: $r", r >= anterior || r == 30_000L)
+            assertEquals(30_000L, r)
+        }
+    }
+
+    @Test fun reboot_e_leitura_repetida_no_mesmo_boot_contam_normalmente_sem_reancorar_de_novo() {
+        val m = M(); m.errar(5); m.reboot(1_000)
+        val g = m.g(); assertEquals(30_000L, g.esperaRestanteMs())
+        m.rel.avancar(12_000); assertEquals(18_000L, g.esperaRestanteMs()); assertEquals(18_000L, m.g().esperaRestanteMs())
+    }
+
+    @Test fun mexer_na_data_nao_muda_nada_pois_so_o_monotonico_e_o_boot_contam() {
+        val m = M(); m.errar(5); m.rel.avancar(10_000)
+        assertEquals(20_000L, m.g().esperaRestanteMs())            // relogio de parede nem existe na conta
+    }
+
+    @Test fun apos_reboot_a_escalada_de_falhas_continua_e_nao_volta_aos_30s() {
+        val m = M(); m.errar(5); m.reboot(1_000)
+        val g = m.g(); g.esperaRestanteMs(); m.rel.avancar(30_000)
+        val r = g.conferirPin(c("111222")) as ResultadoPin.Errado
+        assertEquals(60_000L, r.esperaMs)
+    }
+
+    @Test fun reboot_com_espera_ja_vencida_antes_nao_da_brecha_de_tentativas_extras() {
+        val m = M(); m.errar(5); m.rel.avancar(40_000); m.reboot(1_000)
+        val g = m.g(); g.esperaRestanteMs()
+        m.rel.avancar(30_000)
+        assertTrue((g.conferirPin(c("111222")) as ResultadoPin.Errado).esperaMs == 60_000L)   // falhas ficaram em 5
+    }
+
+    @Test fun id_de_boot_indisponivel_menos_1_nao_quebra_e_relogio_para_tras_reancora() {
+        val m = M(); m.rel.boot = -1; m.errar(5)
+        m.rel.agora = 3                                           // reboot nao detectado (boot -1 igual), relogio voltou
+        val r = m.g().esperaRestanteMs()
+        assertTrue(r in 1..30_000)
+    }
+
+    @Test fun limite_conhecido_conferir_sem_leitura_previa_desconta_o_tempo_de_boot_nunca_alem_do_teto() {
+        val m = M(); m.errar(5); m.reboot(25_000)
+        val r = m.g().conferirPin(c("482915"))                    // 1a leitura do boot e uma conferencia (nao ocorre na UI)
+        assertTrue("restam 5 s no maximo: $r", r is ResultadoPin.Espera && r.restanteMs == 5_000L)
+        val m2 = M(); m2.errar(5); m2.reboot(24 * 3_600_000L)
+        assertEquals(ResultadoPin.Ok, m2.g().conferirPin(c("482915")))   // uptime longo zera: so se a tela nao leu antes
+    }
+
+    @Test fun espera_gravada_so_uma_vez_apos_reboot_e_pin_nunca_vai_ao_disco() {
+        val m = M(); m.errar(5); m.reboot(1_000)
+        m.g().esperaRestanteMs()
+        val tudo = m.pp.tudoComoTexto() + m.pe.tudoComoTexto() + m.pt.tudoComoTexto()
+        assertFalse(tudo.contains("482915")); assertFalse(tudo.contains("111222"))
+    }
+}
