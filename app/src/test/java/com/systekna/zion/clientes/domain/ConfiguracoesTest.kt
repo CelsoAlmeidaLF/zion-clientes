@@ -22,10 +22,10 @@ class ConfiguracoesTest {
         assertEquals("Versão 1.12.3 (código 120)", VersaoApp("1.12.3", 120L).texto())
     }
 
-    @Test fun versao_do_build_e_0_5_1_codigo_8() {
+    @Test fun versao_do_build_e_0_5_2_codigo_9() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 8"))
-        assertTrue(gradle.contains("versionName = \"0.5.1\""))
+        assertTrue(gradle.contains("versionCode = 9"))
+        assertTrue(gradle.contains("versionName = \"0.5.2\""))
     }
 
     // --- página de atualização

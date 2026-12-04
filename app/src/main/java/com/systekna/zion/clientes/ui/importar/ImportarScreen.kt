@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
 import com.systekna.zion.clientes.ui.componentes.BotaoContorno
+import com.systekna.zion.clientes.ui.componentes.ConteudoResponsivo
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
 import com.systekna.zion.clientes.ui.theme.BorderCard
@@ -77,8 +78,9 @@ fun ImportarScreen(vm: ImportarViewModel, onVoltar: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         ZionAppBar("Importar contatos", "ZION", R.drawable.ic_arrow_left, onNavegar = onVoltar)
+        ConteudoResponsivo(Dimens.MaxForm, Modifier.weight(1f)) {
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Dimens.Space5).navigationBarsPadding(),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.Space5).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(Dimens.Space5),
         ) {
             when (val e = estado) {
@@ -106,6 +108,7 @@ fun ImportarScreen(vm: ImportarViewModel, onVoltar: () -> Unit) {
                     BotaoAcao("Tentar novamente", pedir, Modifier.fillMaxWidth())
                 }
             }
+        }
         }
     }
 }

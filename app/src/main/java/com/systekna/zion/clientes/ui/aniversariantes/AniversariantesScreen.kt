@@ -37,6 +37,7 @@ import com.systekna.zion.clientes.domain.Cliente
 import com.systekna.zion.clientes.domain.ModeloMensagem
 import com.systekna.zion.clientes.domain.Telefone
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
+import com.systekna.zion.clientes.ui.componentes.ConteudoResponsivo
 import com.systekna.zion.clientes.ui.componentes.ErroDeLeitura
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
@@ -64,6 +65,8 @@ fun AniversariantesScreen(vm: AniversariantesViewModel, envio: EnvioViewModel, o
 
     Column(Modifier.fillMaxSize()) {
         ZionAppBar(titulo = "Aniversariantes", sobretitulo = "ZION", iconeNavegacao = R.drawable.ic_arrow_left, onNavegar = onVoltar)
+        ConteudoResponsivo(Dimens.MaxLista, Modifier.weight(1f)) {
+        Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(Dimens.Space3), horizontalArrangement = Arrangement.spacedBy(Dimens.Space2)) {
             Aba("Hoje", periodo == Periodo.HOJE) { vm.escolher(Periodo.HOJE) }
             Aba("Esta semana", periodo == Periodo.SEMANA) { vm.escolher(Periodo.SEMANA) }
@@ -111,6 +114,8 @@ fun AniversariantesScreen(vm: AniversariantesViewModel, envio: EnvioViewModel, o
                     BotaoAcao("Enviar para todos (${itens.size})", { emFila = true }, Modifier.fillMaxWidth())
                 }
             }
+        }
+        }
         }
     }
 

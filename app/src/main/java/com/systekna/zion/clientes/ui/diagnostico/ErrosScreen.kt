@@ -43,6 +43,7 @@ import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.domain.RegistroErro
 import com.systekna.zion.clientes.domain.SituacaoAparelho
 import com.systekna.zion.clientes.ui.componentes.BotaoContorno
+import com.systekna.zion.clientes.ui.componentes.ConteudoResponsivo
 import com.systekna.zion.clientes.ui.componentes.BotaoPerigo
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
@@ -97,8 +98,9 @@ fun ErrosScreen(vm: ErrosViewModel, onVoltar: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.Space5, vertical = Dimens.Space2).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
+        ConteudoResponsivo(Dimens.MaxLista, Modifier.weight(1f)) {
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(Dimens.Space5),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(Dimens.Space5),
             verticalArrangement = Arrangement.spacedBy(Dimens.Space3),
         ) {
             when {
@@ -110,6 +112,7 @@ fun ErrosScreen(vm: ErrosViewModel, onVoltar: () -> Unit) {
                     if (ui.registros.isEmpty()) Vazio() else ui.registros.forEach { Item(it) { vm.abrir(it) } }
                 }
             }
+        }
         }
     }
 

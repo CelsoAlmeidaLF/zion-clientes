@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.domain.ModeloMensagem
 import com.systekna.zion.clientes.ui.componentes.AnexoImagem
+import com.systekna.zion.clientes.ui.componentes.ConteudoResponsivo
 import com.systekna.zion.clientes.ui.componentes.Miniatura
 import com.systekna.zion.clientes.ui.componentes.ErroDeLeitura
 import com.systekna.zion.clientes.ui.componentes.ZIcon
@@ -70,6 +71,7 @@ fun ModelosScreen(vm: ModelosViewModel, onVoltar: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             ZionAppBar(titulo = "Modelos de mensagem", sobretitulo = "ZION", iconeNavegacao = R.drawable.ic_arrow_left, onNavegar = onVoltar)
+            ConteudoResponsivo(Dimens.MaxLista, Modifier.weight(1f)) {
             val lista = modelos
             when {
                 erroLeitura -> ErroDeLeitura("Não foi possível ler os modelos.", onTentar = { vm.tentarDeNovo() }, modifier = Modifier.fillMaxSize())
@@ -103,6 +105,7 @@ fun ModelosScreen(vm: ModelosViewModel, onVoltar: () -> Unit) {
                         HorizontalDivider(color = BorderDefault)
                     }
                 }
+            }
             }
         }
         Box(

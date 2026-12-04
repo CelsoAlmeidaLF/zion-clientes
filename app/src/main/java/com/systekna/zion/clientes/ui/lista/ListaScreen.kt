@@ -60,6 +60,7 @@ import java.time.LocalDate
 import com.systekna.zion.clientes.domain.Cliente
 import com.systekna.zion.clientes.domain.Telefone
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
+import com.systekna.zion.clientes.ui.componentes.ConteudoResponsivo
 import com.systekna.zion.clientes.ui.componentes.ErroDeLeitura
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
@@ -154,81 +155,87 @@ fun ListaScreen(
                     },
                 )
             }
-            CampoBusca(busca, vm::buscar)
-            HorizontalDivider(color = BorderDefault)
-            if (modoSelecao) {
-                Row(Modifier.fillMaxWidth().background(Surface0).padding(horizontal = Dimens.Space2), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = vm::selecionarTodosFiltrados) { Text("Selecionar todos os filtrados", color = Action, style = MaterialTheme.typography.labelLarge) }
-                    if (selecionados.isNotEmpty()) TextButton(onClick = vm::limparSelecao) { Text("Limpar", color = TextSecondary, style = MaterialTheme.typography.labelLarge) }
-                }
-                HorizontalDivider(color = BorderDefault)
-            } else if (fila != null) {
-                val f = fila!!
-                Row(
-                    Modifier.fillMaxWidth().background(Surface2).clickable(onClickLabel = "Abrir a fila de envio", onClick = onFila)
-                        .heightIn(min = Dimens.TouchMin).padding(horizontal = Dimens.Space5),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space3),
-                ) {
-                    ZIcon(R.drawable.ic_send, null, tint = Action)
-                    Text(
-                        if (f.encerrada) "Fila encerrada: ver resumo" else "Fila em andamento: ${f.posicao} de ${f.total}. Toque para continuar",
-                        style = MaterialTheme.typography.labelLarge, color = TextPrimary,
-                    )
-                }
-                HorizontalDivider(color = BorderDefault)
-            }
-            if (erroModelos && !erroLeitura) {
-                Row(
-                    Modifier.fillMaxWidth().background(Surface2).heightIn(min = Dimens.TouchMin).padding(start = Dimens.Space5),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space3),
-                ) {
-                    Text("Não foi possível ler os modelos e a fila.", style = MaterialTheme.typography.labelLarge, color = TextPrimary, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { envio.tentarDeNovo() }, Modifier.heightIn(min = Dimens.TouchMin)) { Text("Tentar de novo", color = Action, style = MaterialTheme.typography.labelLarge) }
-                }
-                HorizontalDivider(color = BorderDefault)
-            }
-            val lista = clientes
-            when {
-                erroLeitura -> Box(Modifier.weight(1f)) {
-                    ErroDeLeitura("Não foi possível ler os clientes.", onTentar = { vm.tentarDeNovo(); envio.tentarDeNovo() }, modifier = Modifier.align(Alignment.Center))
-                }
-                lista == null -> Unit
-                lista.isEmpty() -> Box(Modifier.weight(1f)) { EstadoVazio(temBusca = busca.isNotBlank(), onImportar = onImportar) }
-                else -> LazyColumn(
-                    Modifier.weight(1f),
-                    contentPadding = PaddingValues(bottom = if (modoSelecao) Dimens.Space5 else Dimens.Fab + Dimens.FabMarginBottom + Dimens.Space7),
-                ) {
-                    item {
-                        Text(
-                            "${lista.size} ${if (lista.size == 1) "cliente" else "clientes"}",
-                            style = MaterialTheme.typography.labelMedium, color = TextMuted,
-                            modifier = Modifier.padding(horizontal = Dimens.Space5, vertical = Dimens.Space2),
-                        )
-                    }
-                    items(lista, key = { it.id }) { c ->
-                        LinhaCliente(
-                            c, hoje = hoje, modoSelecao = modoSelecao, marcado = c.id in selecionados,
-                            onClick = { if (modoSelecao) vm.alternar(c.id) else onEditar(c.id) },
-                            onLongClick = { if (!modoSelecao) vm.entrarSelecao(c.id) else vm.alternar(c.id) },
-                            onWhatsApp = { individual = c },
-                            onExcluir = { paraExcluir = c },
-                        )
+            ConteudoResponsivo(Dimens.MaxLista, Modifier.weight(1f)) {
+                Column(Modifier.fillMaxSize()) {
+                    CampoBusca(busca, vm::buscar)
+                    HorizontalDivider(color = BorderDefault)
+                    if (modoSelecao) {
+                        Row(Modifier.fillMaxWidth().background(Surface0).padding(horizontal = Dimens.Space2), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = vm::selecionarTodosFiltrados, Modifier.weight(1f, fill = false)) {
+                                Text("Selecionar todos os filtrados", color = Action, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (selecionados.isNotEmpty()) TextButton(onClick = vm::limparSelecao) { Text("Limpar", color = TextSecondary, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+                        }
+                        HorizontalDivider(color = BorderDefault)
+                    } else if (fila != null) {
+                        val f = fila!!
+                        Row(
+                            Modifier.fillMaxWidth().background(Surface2).clickable(onClickLabel = "Abrir a fila de envio", onClick = onFila)
+                                .heightIn(min = Dimens.TouchMin).padding(horizontal = Dimens.Space5),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space3),
+                        ) {
+                            ZIcon(R.drawable.ic_send, null, tint = Action)
+                            Text(
+                                if (f.encerrada) "Fila encerrada: ver resumo" else "Fila em andamento: ${f.posicao} de ${f.total}. Toque para continuar",
+                                style = MaterialTheme.typography.labelLarge, color = TextPrimary,
+                            )
+                        }
                         HorizontalDivider(color = BorderDefault)
                     }
-                }
-            }
-            if (modoSelecao) {
-                Column(Modifier.fillMaxWidth().background(Surface0).navigationBarsPadding().padding(Dimens.Space5)) {
-                    BotaoAcao(
-                        if (selecionados.isEmpty()) "Enviar mensagem" else "Enviar mensagem (${selecionados.size})",
-                        onClick = { escopo.launch { paraFila = vm.selecionadosEmOrdem().takeIf { it.isNotEmpty() } } },
-                        modifier = Modifier.fillMaxWidth(), enabled = selecionados.isNotEmpty(),
-                    )
-                    BotaoContorno(
-                        "Excluir selecionados", onClick = { confirmarLote = true },
-                        modifier = Modifier.fillMaxWidth().padding(top = Dimens.Space3),
-                        perigo = true, enabled = selecionados.isNotEmpty(), icone = R.drawable.ic_trash,
-                    )
+                    if (erroModelos && !erroLeitura) {
+                        Row(
+                            Modifier.fillMaxWidth().background(Surface2).heightIn(min = Dimens.TouchMin).padding(start = Dimens.Space5),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space3),
+                        ) {
+                            Text("Não foi possível ler os modelos e a fila.", style = MaterialTheme.typography.labelLarge, color = TextPrimary, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { envio.tentarDeNovo() }, Modifier.heightIn(min = Dimens.TouchMin)) { Text("Tentar de novo", color = Action, style = MaterialTheme.typography.labelLarge) }
+                        }
+                        HorizontalDivider(color = BorderDefault)
+                    }
+                    val lista = clientes
+                    when {
+                        erroLeitura -> Box(Modifier.weight(1f)) {
+                            ErroDeLeitura("Não foi possível ler os clientes.", onTentar = { vm.tentarDeNovo(); envio.tentarDeNovo() }, modifier = Modifier.align(Alignment.Center))
+                        }
+                        lista == null -> Unit
+                        lista.isEmpty() -> Box(Modifier.weight(1f)) { EstadoVazio(temBusca = busca.isNotBlank(), onImportar = onImportar) }
+                        else -> LazyColumn(
+                            Modifier.weight(1f),
+                            contentPadding = PaddingValues(bottom = if (modoSelecao) Dimens.Space5 else Dimens.Fab + Dimens.FabMarginBottom + Dimens.Space7),
+                        ) {
+                            item {
+                                Text(
+                                    "${lista.size} ${if (lista.size == 1) "cliente" else "clientes"}",
+                                    style = MaterialTheme.typography.labelMedium, color = TextMuted,
+                                    modifier = Modifier.padding(horizontal = Dimens.Space5, vertical = Dimens.Space2),
+                                )
+                            }
+                            items(lista, key = { it.id }) { c ->
+                                LinhaCliente(
+                                    c, hoje = hoje, modoSelecao = modoSelecao, marcado = c.id in selecionados,
+                                    onClick = { if (modoSelecao) vm.alternar(c.id) else onEditar(c.id) },
+                                    onLongClick = { if (!modoSelecao) vm.entrarSelecao(c.id) else vm.alternar(c.id) },
+                                    onWhatsApp = { individual = c },
+                                    onExcluir = { paraExcluir = c },
+                                )
+                                HorizontalDivider(color = BorderDefault)
+                            }
+                        }
+                    }
+                    if (modoSelecao) {
+                        Column(Modifier.fillMaxWidth().background(Surface0).navigationBarsPadding().padding(Dimens.Space5)) {
+                            BotaoAcao(
+                                if (selecionados.isEmpty()) "Enviar mensagem" else "Enviar mensagem (${selecionados.size})",
+                                onClick = { escopo.launch { paraFila = vm.selecionadosEmOrdem().takeIf { it.isNotEmpty() } } },
+                                modifier = Modifier.fillMaxWidth(), enabled = selecionados.isNotEmpty(),
+                            )
+                            BotaoContorno(
+                                "Excluir selecionados", onClick = { confirmarLote = true },
+                                modifier = Modifier.fillMaxWidth().padding(top = Dimens.Space3),
+                                perigo = true, enabled = selecionados.isNotEmpty(), icone = R.drawable.ic_trash,
+                            )
+                        }
+                    }
                 }
             }
         }

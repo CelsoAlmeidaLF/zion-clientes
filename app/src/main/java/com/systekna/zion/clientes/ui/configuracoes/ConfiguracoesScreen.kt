@@ -59,6 +59,7 @@ import com.systekna.zion.clientes.domain.PaginaAtualizacao
 import com.systekna.zion.clientes.domain.SobreApp
 import com.systekna.zion.clientes.domain.VersaoApp
 import com.systekna.zion.clientes.ui.componentes.BotaoContorno
+import com.systekna.zion.clientes.ui.componentes.ConteudoResponsivo
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
 import com.systekna.zion.clientes.ui.theme.BorderCard
@@ -166,6 +167,7 @@ fun ConfiguracoesScreen(
 
     Column(Modifier.fillMaxSize()) {
         ZionAppBar("Configurações", "ZION", R.drawable.ic_arrow_left, onNavegar = onVoltar)
+        ConteudoResponsivo(Dimens.MaxConfig, Modifier.weight(1f)) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(Dimens.Space5),
             verticalArrangement = Arrangement.spacedBy(Dimens.Space5),
@@ -226,6 +228,7 @@ fun ConfiguracoesScreen(
                 Rotulo("Privacidade")
                 Text(SobreApp.PRIVACIDADE, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             }
+        }
         }
     }
 

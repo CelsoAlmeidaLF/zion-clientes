@@ -7,8 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
@@ -49,47 +51,56 @@ fun IndicadoresPin(
     onAlternarVisivel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Dimens.Space2),
-        modifier = modifier.semantics(mergeDescendants = false) {
-            contentDescription = "${pin.length} de ${PoliticaPin.TAMANHO} números digitados"
-        },
-    ) {
-        Box(Modifier.size(Dimens.TouchMin)) // simetria com o botão de olho à direita
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space3), verticalAlignment = Alignment.CenterVertically) {
-            repeat(PoliticaPin.TAMANHO) { i ->
-                val preenchido = i < pin.length
-                Box(
-                    Modifier
-                        .size(if (visivel) 32.dp else 18.dp)
-                        .clip(if (visivel) RadiusMd else CircleShape)
-                        .background(
-                            when {
-                                visivel -> Surface0
-                                preenchido -> Brand
-                                else -> Surface0
-                            },
-                        )
-                        .border(
-                            width = 1.5.dp,
-                            color = if (preenchido) Brand else BorderCard,
-                            shape = if (visivel) RadiusMd else CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (visivel && preenchido) {
-                        Text(pin[i].toString(), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val compacto = maxWidth < Dimens.BpCompact
+        val tamanhoDigito = when {
+            !visivel -> 18.dp
+            compacto -> 28.dp
+            else -> 32.dp
+        }
+        val espacamento = if (compacto) Dimens.Space2 else Dimens.Space3
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Dimens.Space2),
+            modifier = Modifier.semantics(mergeDescendants = false) {
+                contentDescription = "${pin.length} de ${PoliticaPin.TAMANHO} números digitados"
+            },
+        ) {
+            if (!compacto) Box(Modifier.size(Dimens.TouchMin)) // simetria com o botão de olho à direita em telas >= 360dp
+            Row(horizontalArrangement = Arrangement.spacedBy(espacamento), verticalAlignment = Alignment.CenterVertically) {
+                repeat(PoliticaPin.TAMANHO) { i ->
+                    val preenchido = i < pin.length
+                    Box(
+                        Modifier
+                            .size(tamanhoDigito)
+                            .clip(if (visivel) RadiusMd else CircleShape)
+                            .background(
+                                when {
+                                    visivel -> Surface0
+                                    preenchido -> Brand
+                                    else -> Surface0
+                                },
+                            )
+                            .border(
+                                width = 1.5.dp,
+                                color = if (preenchido) Brand else BorderCard,
+                                shape = if (visivel) RadiusMd else CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (visivel && preenchido) {
+                            Text(pin[i].toString(), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                        }
                     }
                 }
             }
-        }
-        IconButton(onClick = onAlternarVisivel, Modifier.size(Dimens.TouchMin)) {
-            ZIcon(
-                if (visivel) R.drawable.ic_eye_off else R.drawable.ic_eye,
-                if (visivel) "Ocultar o PIN" else "Mostrar o PIN",
-                tint = TextSecondary,
-            )
+            IconButton(onClick = onAlternarVisivel, Modifier.size(Dimens.TouchMin)) {
+                ZIcon(
+                    if (visivel) R.drawable.ic_eye_off else R.drawable.ic_eye,
+                    if (visivel) "Ocultar o PIN" else "Mostrar o PIN",
+                    tint = TextSecondary,
+                )
+            }
         }
     }
 }
@@ -110,17 +121,19 @@ fun TecladoPin(
     onDigital: () -> Unit = {},
 ) {
     val linhas = listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'))
-    val tamanhoTecla = 68.dp
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val tamanhoTecla = if (maxWidth < 300.dp) 58.dp else 68.dp
+        val espacoCol = if (maxWidth < 300.dp) Dimens.Space3 else Dimens.Space5
 
-    Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space3), horizontalAlignment = Alignment.CenterHorizontally) {
-        linhas.forEach { linha ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space5)) {
-                linha.forEach { d ->
-                    TeclaNumero(d, habilitado, tamanhoTecla) { onDigito(d) }
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space3), horizontalAlignment = Alignment.CenterHorizontally) {
+            linhas.forEach { linha ->
+                Row(horizontalArrangement = Arrangement.spacedBy(espacoCol)) {
+                    linha.forEach { d ->
+                        TeclaNumero(d, habilitado, tamanhoTecla) { onDigito(d) }
+                    }
                 }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space5), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(espacoCol), verticalAlignment = Alignment.CenterVertically) {
             if (mostrarDigital) {
                 Box(
                     Modifier
@@ -158,6 +171,7 @@ fun TecladoPin(
                 ZIcon(R.drawable.ic_delete, null, tint = if (podeApagar) TextPrimary else TextMuted, size = 26.dp)
             }
         }
+    }
     }
 }
 

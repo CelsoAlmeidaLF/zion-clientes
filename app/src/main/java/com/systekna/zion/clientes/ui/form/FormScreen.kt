@@ -58,6 +58,7 @@ import com.systekna.zion.clientes.ui.envio.EscolherMensagemDialog
 import com.systekna.zion.clientes.domain.Telefone
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
 import com.systekna.zion.clientes.ui.componentes.BotaoContorno
+import com.systekna.zion.clientes.ui.componentes.ConteudoResponsivo
 import com.systekna.zion.clientes.ui.componentes.ZIcon
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
 import com.systekna.zion.clientes.ui.lista.ConfirmarExclusao
@@ -117,8 +118,9 @@ fun FormScreen(vm: FormViewModel, envio: EnvioViewModel, onConcluir: () -> Unit,
             onNavegar = onVoltar,
         )
         if (s.carregando) return@Column
+        ConteudoResponsivo(Dimens.MaxForm, Modifier.weight(1f)) {
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Dimens.Space5),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimens.Space5),
             verticalArrangement = Arrangement.spacedBy(Dimens.Space5),
         ) {
             // Campos obrigatórios levam a borda da marca (design system).
@@ -179,6 +181,7 @@ fun FormScreen(vm: FormViewModel, envio: EnvioViewModel, onConcluir: () -> Unit,
                 BotaoContorno("Excluir cliente", { confirmarExclusao = true }, Modifier.fillMaxWidth(), perigo = true)
             }
             Box(Modifier.navigationBarsPadding())
+        }
         }
     }
 

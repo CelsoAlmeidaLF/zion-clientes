@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.systekna.zion.clientes.R
 import com.systekna.zion.clientes.ui.componentes.BotaoAcao
 import com.systekna.zion.clientes.ui.componentes.BotaoContorno
+import com.systekna.zion.clientes.ui.componentes.ConteudoResponsivo
 import com.systekna.zion.clientes.ui.componentes.EscolherImagemBotao
 import com.systekna.zion.clientes.ui.componentes.ZionAppBar
 import com.systekna.zion.clientes.ui.theme.Action
@@ -60,6 +61,8 @@ fun FilaScreen(vm: EnvioViewModel, onSair: () -> Unit) {
         )
         val u = ui
         if (u == null) return@Column
+        ConteudoResponsivo(Dimens.MaxForm, Modifier.weight(1f)) {
+        Column(Modifier.fillMaxSize()) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Dimens.Space5),
             verticalArrangement = Arrangement.spacedBy(Dimens.Space4),
@@ -138,6 +141,8 @@ fun FilaScreen(vm: EnvioViewModel, onSair: () -> Unit) {
                     BotaoContorno("Parar", vm::parar, Modifier.fillMaxWidth(), perigo = true)
                 }
             }
+        }
+        }
         }
     }
     EnvioDialogos(vm)

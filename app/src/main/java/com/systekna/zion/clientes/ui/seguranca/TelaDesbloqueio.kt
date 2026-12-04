@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -124,9 +125,13 @@ fun TelaDesbloqueio(vm: BloqueioViewModel, activity: FragmentActivity, bio: Biom
 
     val tecladoAtivo = !ocupado && espera <= 0
 
-    Column(
+    Box(
         Modifier.fillMaxSize().background(Surface1).pointerInput(Unit) { detectTapGestures { } }
-            .windowInsetsPadding(WindowInsets.systemBars).verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.systemBars),
+        contentAlignment = Alignment.Center,
+    ) {
+    Column(
+        Modifier.fillMaxWidth().widthIn(max = Dimens.MaxPin).verticalScroll(rememberScrollState())
             .padding(horizontal = Dimens.Space6, vertical = Dimens.Space5),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Dimens.Space4, Alignment.CenterVertically),
@@ -170,6 +175,7 @@ fun TelaDesbloqueio(vm: BloqueioViewModel, activity: FragmentActivity, bio: Biom
         TextButton(onClick = { esqueci = true }, Modifier.heightIn(min = Dimens.TouchMin)) {
             Text("Esqueci o PIN", style = MaterialTheme.typography.labelLarge, color = Action)
         }
+    }
     }
 
     if (esqueci) {

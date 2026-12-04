@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,7 +16,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -56,9 +60,9 @@ fun ZionAppBar(
     onNavegar: () -> Unit = {},
     acoes: @Composable () -> Unit = {},
 ) {
-    Box(Modifier.fillMaxWidth().background(Brand).windowInsetsPadding(WindowInsets.statusBars)) {
+    Box(Modifier.fillMaxWidth().background(Brand).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.Center) {
         Row(
-            Modifier.fillMaxWidth().height(Dimens.AppBar).padding(horizontal = Dimens.Space1),
+            Modifier.fillMaxWidth().widthIn(max = Dimens.MaxLarge).height(Dimens.AppBar).padding(horizontal = Dimens.Space1),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (iconeNavegacao != null) {
@@ -103,6 +107,35 @@ fun BotaoContorno(
     ) {
         if (icone != null) { ZIcon(icone, null); Box(Modifier.size(8.dp)) }
         Text(texto, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Container responsivo canônico do ZION Clientes:
+ * - Mobile (< 600dp): ocupa 100% da largura
+ * - Tablet (600–1023dp): centraliza respeitando maxLargura com respiro lateral
+ * - Notebook (1024–1199dp) e Monitor Grande (>= 1200dp): centraliza sem esticar campos/listas de ponta a ponta
+ */
+@Composable
+fun ConteudoResponsivo(
+    maxLargura: Dp = Dimens.MaxLista,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.(larguraTela: Dp) -> Unit,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val largura = maxWidth
+        val limite = when {
+            largura >= Dimens.BpLarge && maxLargura >= Dimens.MaxLista -> Dimens.MaxLarge
+            else -> maxLargura
+        }
+        val padLateral = when {
+            largura >= Dimens.BpNotebook -> Dimens.Space7
+            largura >= Dimens.BpTablet -> Dimens.Space5
+            else -> 0.dp
+        }
+        Box(Modifier.fillMaxWidth().padding(horizontal = padLateral).widthIn(max = limite)) {
+            content(largura)
+        }
     }
 }
 

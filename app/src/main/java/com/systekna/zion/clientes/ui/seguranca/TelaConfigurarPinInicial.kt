@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -148,9 +149,13 @@ fun TelaConfigurarPinInicial(
         }
     }
 
-    Column(
+    Box(
         Modifier.fillMaxSize().background(Surface1).pointerInput(Unit) { detectTapGestures { } }
-            .windowInsetsPadding(WindowInsets.systemBars).verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.systemBars),
+        contentAlignment = Alignment.Center,
+    ) {
+    Column(
+        Modifier.fillMaxWidth().widthIn(max = Dimens.MaxPin).verticalScroll(rememberScrollState())
             .padding(horizontal = Dimens.Space6, vertical = Dimens.Space5),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Dimens.Space4, Alignment.CenterVertically),
@@ -236,5 +241,6 @@ fun TelaConfigurarPinInicial(
                 BotaoContorno("Agora não", onClick = onConcluir, modifier = Modifier.fillMaxWidth())
             }
         }
+    }
     }
 }

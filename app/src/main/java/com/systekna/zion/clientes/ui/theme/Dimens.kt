@@ -23,4 +23,15 @@ object Dimens {
     val Icon = 24.dp
     val FabIcon = 28.dp
     val TouchMin = 48.dp
+
+    // Breakpoints e containers responsivos (Mobile <600dp, Tablet 600-1023dp, Notebook 1024-1199dp, Monitor Grande >=1200dp)
+    val BpCompact = 360.dp
+    val BpTablet = 600.dp
+    val BpNotebook = 1024.dp
+    val BpLarge = 1200.dp
+    val MaxPin = 520.dp
+    val MaxForm = 680.dp
+    val MaxConfig = 780.dp
+    val MaxLista = 960.dp
+    val MaxLarge = 1120.dp
 }
